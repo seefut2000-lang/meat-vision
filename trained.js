@@ -36,6 +36,8 @@ function predict(f,k){
   const v={area:f.area*k*k,area_1_5:(f.area*k*k)**1.5,perimeter:f.perimeter*k,length:f.length*k,width:f.width*k,solidity:f.solidity};
   return M.features.reduce((s,n,i)=>s+M.coef[i]*(v[n]-M.mean[i])/M.scale[i],M.intercept)}
 
+let way='auto',pts=[],done=false,lock=null,off5=0;
+const reset=()=>{lock=null;off5=0;gs=[];shown=null};
 let found=[],gs=[],bgl=0,sens=40,ema=null,shown=null,lastN=0;
 /* ลดจุดของเส้นขอบให้เป็นโพลิกอน (Ramer-Douglas-Peucker) สำหรับแสดงผล */
 function simplify(p,e){if(p.length<3)return p;const a=p[0],b=p[p.length-1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);let m=0,k=0;
@@ -45,6 +47,7 @@ try{sens=+localStorage.getItem('sens')||40}catch(e){}
 const oldDetect=detect,oldFrame=frame;
 detect=function(){
   if(!M){oldDetect();return}
+  if(way==='poly'){manual();return}
   const R=rect(),W=off.width=mask.width=R.w,H=off.height=mask.height=R.h;
   cv.height=Math.round(cv.width*H/W);
   ox.drawImage(src,R.x,R.y,W,H,0,0,W,H);
@@ -76,10 +79,36 @@ detect=function(){
   if(!stream||parts.length!==lastN||(shown!==null&&Math.abs(total-shown)>.25)){gs=[];shown=null}
   lastN=parts.length;gs.push(total);gs=gs.slice(-15);
   const med=[...gs].sort((a,b)=>a-b)[gs.length>>1];
+  if(stream&&lock){ /* ล็อกแล้ว: ปลดเมื่อวัตถุเปลี่ยนต่อเนื่อง 5 ครั้ง */
+    off5=parts.length!==lock.parts.length||Math.abs(total-lock.est)>.2?off5+1:0;
+    if(off5<5){parts=lock.parts;found=lock.found;lastN=parts.length;area=0;est=lock.est;shown=est;return}
+    reset();gs=[total];est=0;return}
   if(shown===null||gs.length<8||Math.abs(med-shown)>.03)shown=med;
   area=0;est=+shown.toFixed(2);
-  if(parts.length===1)parts[0].g=est};
-frame=function(){oldFrame();if(M&&src)$('info').textContent=bgl>60?'พื้นหลังสว่างเกินไป ใช้พื้นดำด้านและลดแสงสะท้อน':'ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
+  if(parts.length===1)parts[0].g=est;
+  /* ค่าแกว่งไม่เกิน 0.08 กรัมใน 10 ครั้ง หรือครบ 15 ครั้ง = ล็อก */
+  const last=gs.slice(-10);
+  if(stream&&parts.length&&(gs.length>=15||(gs.length>=10&&Math.max(...last)-Math.min(...last)<=.08)))lock={parts,found,est}};
+
+/* วาดโพลิกอนเอง: จุดเก็บเป็นสัดส่วนของภาพที่ครอปแล้ว */
+function manual(){
+  const R=rect(),W=off.width=mask.width=R.w,H=off.height=mask.height=R.h;
+  cv.height=Math.round(cv.width*H/W);ox.drawImage(src,R.x,R.y,W,H,0,0,W,H);
+  if(isOld())oldTone(W,H);
+  parts=[];found=[];area=0;est=0;
+  if(!done)return;
+  const tc=document.createElement('canvas');tc.width=W;tc.height=H;const t=tc.getContext('2d');
+  t.beginPath();pts.forEach(p=>t.lineTo(p[0]*W,p[1]*H));t.closePath();t.fill();
+  const a=t.getImageData(0,0,W,H).data,fg=new Uint8Array(W*H);let first=-1;
+  for(let i=0;i<W*H;i++)if(a[i*4+3]>127){fg[i]=1;if(first<0)first=i}
+  if(first<0)return;
+  const f=shape(trace(first,fg,W,H));if(!(f.area>0))return;
+  est=+Math.max(0,predict(f,cal||M.image_size[0]/(stream?R.fw*900/1920:R.fw))).toFixed(2);
+  found=[f];parts=[{g:est,poly:pts,x:pts.reduce((s,p)=>s+p[0],0)/pts.length,y:pts.reduce((s,p)=>s+p[1],0)/pts.length}]}
+frame=function(){oldFrame();if(!M||!src)return;
+  if(way==='poly'){$('info').textContent=done?'วัดจากโพลิกอนที่วาด':'แตะรอบชิ้นเนื้อทีละจุด แล้วกด “เสร็จ”';return}
+  if(stream&&parts.length){$('info').textContent=lock?'🔒 ล็อกค่าแล้ว · '+parts.length+' ชิ้น':'กำลังวัด…';return}
+  $('info').textContent=bgl>60?'พื้นหลังสว่างเกินไป ใช้พื้นดำด้านและลดแสงสะท้อน':'ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
 window.hasModel=()=>!!M;
 
 /* โปรไฟล์กล้องจาก github.com/WWW-boop/camera-capture-config */
@@ -126,17 +155,21 @@ let crop=null,drag=null;
 try{crop=JSON.parse(localStorage.getItem('crop'))}catch(e){}
 const rect=()=>{const fw=src.videoWidth||src.width,fh=src.videoHeight||src.height,c=stream?crop||green():{x:0,y:0,w:1,h:1};
   return{fw,x:Math.round(c.x*fw),y:Math.round(c.y*fh),w:Math.round(c.w*fw),h:Math.round(c.h*fh)}};
-const keepC=()=>{try{localStorage.setItem('crop',JSON.stringify(crop))}catch(e){}gs=[];if(src){frame()}};
+const keepC=()=>{reset();pts=[];done=false;try{localStorage.setItem('crop',JSON.stringify(crop))}catch(e){}gs=[];if(src){frame()}};
 const oldPaint=paint;
 paint=function(){
   if(!M){oldPaint();return}
   const R=rect();if(isOld())x.drawImage(off,0,0,cv.width,cv.height);else x.drawImage(src,R.x,R.y,R.w,R.h,0,0,cv.width,cv.height);
+  if(way==='poly'&&!done&&pts.length){x.strokeStyle=x.fillStyle='#fde047';x.lineWidth=2;x.beginPath();
+    pts.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.stroke();pts.forEach(q=>x.fillRect(q[0]*cv.width-3,q[1]*cv.height-3,6,6))}
   if(!drag){x.strokeStyle='#22ff88';x.lineWidth=2;
     parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke()});x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
     parts.forEach(o=>x.fillText(o.g+'ก.',o.x*cv.width,o.y*cv.height-12))}
   else{x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(drag.a.x*cv.width,drag.a.y*cv.height,(drag.b.x-drag.a.x)*cv.width,(drag.b.y-drag.a.y)*cv.height)}};
 const at=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return{x:f((e.clientX-r.left)/r.width),y:f((e.clientY-r.top)/r.height)}};
-cv.onpointerdown=e=>{if(!M||!stream)return;cv.setPointerCapture(e.pointerId);drag={a:at(e),b:at(e)}};
+cv.onpointerdown=e=>{
+  if(M&&src&&way==='poly'){if(done){pts=[];done=false}const p=at(e);pts.push([p.x,p.y]);frame();return}
+  if(!M||!stream)return;cv.setPointerCapture(e.pointerId);drag={a:at(e),b:at(e)}};
 cv.onpointermove=e=>{if(drag){drag.b=at(e);paint()}};
 cv.onpointerup=e=>{if(!drag)return;const{a}=drag,b=at(e);drag=null;
   const w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y),c=stream?crop||green():{x:0,y:0,w:1,h:1};
@@ -164,7 +197,17 @@ const sl=document.createElement('label');
 sl.innerHTML='ความไวตรวจจับ (เลื่อนขวาถ้าจับพื้นหลังติดมา)<input type="range" id="sens" min="15" max="150">';
 box.append(sl);$('sens').value=sens;
 $('sens').oninput=()=>{sens=+$('sens').value;try{localStorage.setItem('sens',sens)}catch(e){}gs=[];if(src)frame()};
-say();
+const wb=document.createElement('div');
+wb.innerHTML='<label>วิธีจับวัตถุ<select id="way"><option value="auto">อัตโนมัติ (โพลิกอน)</option><option value="poly">วาดโพลิกอนเอง</option></select></label><button id="pdone">เสร็จ</button><button id="pundo">ย้อนจุด</button><button id="again">วัดใหม่</button>';
+box.append(wb);
+const sync=()=>{$('pdone').hidden=$('pundo').hidden=way!=='poly';if(src)frame()};
+$('way').onchange=()=>{way=$('way').value;pts=[];done=false;reset();sync()};
+$('pdone').onclick=()=>{if(pts.length<3){$('tms').textContent='ต้องแตะอย่างน้อย 3 จุด';return}done=true;say();frame()};
+$('pundo').onclick=()=>{done=false;pts.pop();if(src)frame()};
+$('again').onclick=()=>{pts=[];done=false;reset();if(src)frame()};
+$('f').addEventListener('change',()=>{pts=[];done=false;reset()});
+$('cam').addEventListener('click',()=>{reset()});
+sync();say();
 /* โหลดโมเดลที่มากับเว็บให้อัตโนมัติ (ค่าปรับเทียบเดิมยังอยู่) */
 fetch('model.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{M=m;keepM();say();if(src)frame()}).catch(say);
 })();
