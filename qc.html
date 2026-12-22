@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QC อาหารเปียก</title>
+<style>
+body{margin:0 auto;max-width:760px;padding:14px;background:#060b14;color:#e6f6ff;font-family:system-ui,sans-serif}
+video{display:none}canvas{width:100%;border:1px solid #22d3ee;border-radius:12px}
+button,a{display:inline-block;margin:4px;padding:11px 14px;border:0;border-radius:9px;background:#0e7490;color:#fff;font-size:15px;text-decoration:none}
+input{width:110px;padding:8px;font-size:18px}
+#res{font-size:26px;font-weight:700;padding:12px;border-radius:10px;text-align:center}
+</style>
+</head>
+<body>
+<h1>🐶 QC อาหารเปียก</h1>
+<a href="index.html">← กลับ</a><button id="cam">เปิดกล้อง</button><button id="scale">ต่อตาชั่ง (USB/Serial)</button>
+<video id="vd" muted playsinline></video><canvas id="cv" width="640" height="480"></canvas>
+<p>น้ำหนักสุทธิ (ก.) <input type="number" id="g"></p>
+<p>เกณฑ์ผ่าน <input type="number" id="lo" placeholder="ต่ำสุด"> ถึง <input type="number" id="hi" placeholder="สูงสุด"></p>
+<button id="good">สอน: ถาดนี้ดี</button><button id="chk">ตรวจถาดนี้</button><button id="dl">โหลดประวัติ CSV</button>
+<div id="res" aria-live="polite">สอนถาดดีอย่างน้อย 5 ถาดก่อน</div>
+<script>
+const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d',{willReadFrequently:true}),vd=$('vd');
+let D={good:[],log:[],lo:'',hi:''},on=false;try{D=JSON.parse(localStorage.getItem('qc'))||D}catch(e){}
+const keep=()=>{try{localStorage.setItem('qc',JSON.stringify(D))}catch(e){}};
+const say=(t,c)=>{$('res').textContent=t;$('res').style.background=c||'transparent'};
+['lo','hi'].forEach(n=>{$(n).value=D[n];$(n).oninput=()=>{D[n]=$(n).value;keep()}});
+const R=[128,72,384,336];
+$('cam').onclick=async()=>{try{vd.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}}});await vd.play();if(on)return;on=true;(function draw(){x.drawImage(vd,0,0,640,480);x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(...R);requestAnimationFrame(draw)})()}catch(e){say('เปิดกล้องไม่ได้')}};
+function feat(){x.drawImage(vd,0,0,640,480);const d=x.getImageData(...R).data,w=R[2];let r=0,g=0,b=0,edge=0,shine=0,odd=0,n=0;
+for(let i=0;i<d.length-8;i+=8){const R1=d[i],G=d[i+1],B=d[i+2],L=R1+G+B;r+=R1;g+=G;b+=B;n++;edge+=Math.abs(L-(d[i+8]+d[i+9]+d[i+10]))>45;shine+=L>660;odd+=(B>R1*1.3&&B>90)||(G>R1*1.3&&G>90)}
+return[r/n,g/n,b/n,edge/n*100,shine/n*100,odd/n*100]}
+const names=['สีแดง','สีเขียว','สีน้ำเงิน','ความเป็นชิ้น','ความเงาน้ำเกรวี่','สีแปลกปลอม'],floor=[8,8,8,2,1,.3];
+$('good').onclick=()=>{if(!on){say('เปิดกล้องก่อน');return}D.good.push(feat());keep();say('จำถาดดีแล้ว '+D.good.length+' ถาด')};
+$('chk').onclick=()=>{const g=+$('g').value;if(!on||!(g>0)){say('เปิดกล้องและใส่น้ำหนักก่อน');return}if(D.good.length<5){say('ต้องสอนถาดดีอย่างน้อย 5 ถาด (ตอนนี้ '+D.good.length+')');return}
+const f=feat(),bad=[];
+if((D.lo!==''&&g<+D.lo)||(D.hi!==''&&g>+D.hi))bad.push('น้ำหนักนอกเกณฑ์');
+f.forEach((v,i)=>{const a=D.good.map(s=>s[i]),m=a.reduce((p,q)=>p+q)/a.length,sd=Math.sqrt(a.reduce((p,q)=>p+(q-m)**2,0)/a.length);if(Math.abs(v-m)>Math.max(3*sd,floor[i]))bad.push(names[i]+'ผิดปกติ')});
+const out=bad.length?'ไม่ผ่าน: '+bad.join(', '):'ผ่าน';say(out,bad.length?'#b3261e':'#1d8a5e');D.log.push([new Date().toLocaleString('th-TH'),g,out]);D.log=D.log.slice(-2000);keep()};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffเวลา,น้ำหนัก,ผล\n'+D.log.map(r=>r.map(v=>'"'+v+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='qc.csv';a.click()};
+$('scale').onclick=async()=>{if(!navigator.serial){say('ใช้ Chrome หรือ Edge บนคอมเท่านั้น');return}try{const port=await navigator.serial.requestPort();await port.open({baudRate:9600});say('ต่อตาชั่งแล้ว ตรวจว่าเลขตรงกับหน้าจอตาชั่ง');
+const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const lines=buf.split(/[\r\n]+/);buf=lines.pop();for(const l of lines){const m=l.match(/-?\s*\d+(\.\d+)?/);if(m)$('g').value=m[0].replace(/\s/g,'')}}}catch(e){say('ต่อตาชั่งไม่สำเร็จ')}};
+</script>
+</body>
+</html>
