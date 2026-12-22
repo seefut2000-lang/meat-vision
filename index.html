@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สถานีชั่งเนื้อ AI Vision</title>
+<meta name="claude:search" content="สถานีประมาณน้ำหนักเนื้อบนถาดจากกล้องแบบวัดสด แยกชนิดเนื้อ สอนค่าจากตาชั่งหลายครั้ง ตั้งเกณฑ์ผ่านไม่ผ่าน บันทึกประวัติและคัดลอกเป็น CSV">
+<style>
+:root{--bg:#eef2f0;--card:#fff;--fg:#15201b;--ac:#0b6b45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1412;--card:#1a221f;--fg:#eef3f1;--ac:#178255;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1412;--card:#1a221f;--fg:#eef3f1;--ac:#178255;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.c{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.l{flex:3 1 440px;min-width:0}.r{flex:2 1 280px;min-width:0}
+canvas{width:100%;border-radius:10px;background:#111;touch-action:none}
+button,.file{display:inline-block;min-height:44px;box-sizing:border-box;padding:10px 14px;border:0;border-radius:9px;background:var(--ac);color:#fff;font:600 15px system-ui;margin:6px 4px 0 0;cursor:pointer}
+input,select{width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:3px 0 8px}
+#w{font-size:56px;font-weight:700}
+#st{font-size:18px;font-weight:700;border-radius:8px;padding:8px;text-align:center}
+.ok{background:#1d8a5e;color:#fff}.no{background:#b3261e;color:#fff}
+table{width:100%;font-size:14px;border-collapse:collapse}td{padding:4px;border-bottom:1px solid #8884}
+textarea{width:100%;box-sizing:border-box;height:90px}
+:root,:root[data-theme="light"],:root[data-theme="dark"]{--bg:#060b14;--card:#0e1a2b;--fg:#e6f6ff;--ac:#0b6f8f;color-scheme:dark}
+body{min-height:100vh;background:linear-gradient(#22d3ee0d 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#22d3ee0d 1px,transparent 1px) 0 0/32px 32px,radial-gradient(circle at 20% 0,#12335a,#060b14 60%) #060b14}
+header{max-width:1100px;margin:auto;padding:18px 14px 0;font:700 22px system-ui;letter-spacing:1px;text-shadow:0 0 14px #22d3ee}
+header small{display:block;font-size:13px;font-weight:400;color:#7dd3fc;text-shadow:none;letter-spacing:0}
+.c{background:linear-gradient(160deg,#14263f,#0b1524);border:1px solid #22d3ee40;box-shadow:0 12px 28px #0009,inset 0 1px 0 #ffffff1a}
+canvas{border:1px solid #22d3ee88;box-shadow:0 0 24px #22d3ee33}
+button,.file{background:linear-gradient(180deg,#0e7490,#155e75);border:1px solid #67e8f966;box-shadow:0 4px 0 #083344,0 6px 14px #0008}
+button:active,.file:active{transform:translateY(3px);box-shadow:0 1px 0 #083344}
+input,select,textarea{background:#07111f;color:#e6f6ff;border:1px solid #22d3ee55;border-radius:8px}
+input[type=range]{accent-color:#22d3ee;border:0}
+#w{font-family:ui-monospace,monospace;color:#67e8f9;text-shadow:0 0 18px #22d3eeaa}
+:focus-visible{outline:2px solid #fde047}
+</style>
+</head>
+<body>
+<header>⚖️ MEAT VISION STATION<small>ระบบประมาณน้ำหนักเนื้อด้วยกล้อง</small></header>
+<main>
+<div class="l">
+<div class="c"><div id="msg" aria-live="polite" style="font-weight:600;margin-bottom:8px">เปิดกล้องหรือใส่รูปเพื่อเริ่ม</div>
+<canvas id="cv" width="640" height="420" aria-label="ภาพจากกล้อง"></canvas>
+<button id="cam">เปิดกล้อง</button><label class="file">ใส่รูป<input type="file" id="f" accept="image/*" hidden></label><button id="re">ตั้งถาด/สีใหม่</button>
+<label>ความไวจับสี<input type="range" id="tol" min="15" max="140" value="60"></label></div>
+<div class="c"><b>ประวัติ</b><table id="log"></table><button id="csv">คัดลอก CSV</button><button id="clr">ล้างประวัติ</button><textarea id="txt" hidden aria-label="ข้อมูล CSV"></textarea></div>
+</div>
+<div class="r">
+<div class="c"><div>น้ำหนักโดยประมาณ</div><div id="w">— ก.</div><div id="info"></div><div id="st" aria-live="polite"></div><button id="save" style="width:100%">บันทึกผลถาดนี้</button></div>
+<div class="c"><label>ชนิดเนื้อ<select id="prof"></select></label><input id="name" placeholder="ชื่อชนิดใหม่ เช่น สันคอสไลซ์" aria-label="ชื่อชนิดใหม่"><button id="add">เพิ่มชนิด</button></div>
+<div class="c"><label>ความกว้างกรอบถาดจริง (ซม.)<input type="number" id="tw" min="1"></label>
+<label>น้ำหนักจากตาชั่ง หักถาดแล้ว (ก.)<input type="number" id="real" min="0"></label><button id="teach">สอนค่า</button><button id="test">ทดสอบความแม่น</button><div id="k" aria-live="polite"></div></div>
+<div class="c"><label>น้ำหนักต่ำสุดที่ผ่าน (ก.)<input type="number" id="min"></label><label>น้ำหนักสูงสุดที่ผ่าน (ก.)<input type="number" id="max"></label></div>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d',{willReadFrequently:true}),vd=document.createElement('video');vd.muted=true;vd.playsInline=true;
+const blank=n=>({name:n,tw:40,tol:60,tray:null,seeds:[],samples:[],min:'',max:''});
+let S={p:[blank('เนื้อชนิดที่ 1')],i:0,log:[]},src=null,stream=null,start=null,area=0,est=0,last=0;
+try{const s=JSON.parse(localStorage.getItem('station'));if(s&&s.p)S=s}catch(e){}
+const keep=()=>{try{localStorage.setItem('station',JSON.stringify(S))}catch(e){}};
+const P=()=>S.p[S.i];
+const kOf=p=>{const a=p.samples.reduce((t,s)=>t+s.a,0);return a?p.samples.reduce((t,s)=>t+s.g,0)/a:0};
+function fill(){const p=P();$('prof').replaceChildren(...S.p.map((q,i)=>new Option(q.name,i,false,i===S.i)));['tw','tol','min','max'].forEach(n=>$(n).value=p[n]);
+$('k').textContent=p.samples.length?'สอนแล้ว '+p.samples.length+' ถาด · '+kOf(p).toFixed(2)+' ก./ตร.ซม.':'ยังไม่ได้สอนค่า'}
+function logs(){$('log').replaceChildren(...S.log.slice(-8).reverse().map(r=>{const tr=document.createElement('tr');r.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});return tr}))}
+function frame(){
+if(!src)return;x.drawImage(src,0,0,cv.width,cv.height);const p=P(),img=x.getImageData(0,0,cv.width,cv.height),d=img.data;let n=0,t=null;
+if(p.tray){const[a,b,c,e]=p.tray;t={x:Math.round(a*cv.width),y:Math.round(b*cv.height),w:Math.round(c*cv.width),h:Math.round(e*cv.height)};
+if(p.seeds.length)for(let y=t.y;y<t.y+t.h;y++)for(let q=t.x;q<t.x+t.w;q++){const i=(y*cv.width+q)*4;
+if(p.seeds.some(s=>Math.hypot(d[i]-s[0],d[i+1]-s[1],d[i+2]-s[2])<p.tol)){n++;d[i]*=.4;d[i+1]=d[i+1]*.4+150;d[i+2]*=.4}}
+x.putImageData(img,0,0);x.strokeStyle='#2b8cff';x.lineWidth=4;x.strokeRect(t.x,t.y,t.w,t.h)}
+area=t&&p.tw>0?n/Math.pow(t.w/p.tw,2):0;est=Math.round(area*kOf(p));
+$('msg').textContent=!p.tray?'ลากกรอบจากมุมซ้ายบนถึงขวาล่างของถาด':!p.seeds.length?'แตะบนเนื้อเพื่อจำสี (แตะได้หลายจุด)':'กำลังวัด: สีเขียวคือส่วนที่นับเป็นเนื้อ';
+$('w').textContent=(est?est.toLocaleString():'—')+' ก.';$('info').textContent='พื้นที่เนื้อ '+Math.round(area)+' ตร.ซม.';
+const set=p.min!==''||p.max!=='',ok=(p.min===''||est>=+p.min)&&(p.max===''||est<=+p.max),st=$('st'),s=est&&set?(ok?'ผ่าน':'ไม่ผ่าน'):'';
+if(st.textContent!==s)st.textContent=s;st.className=s?(ok?'ok':'no'):''}
+function loop(t){if(!stream)return;if(t-last>250&&vd.videoWidth){last=t;frame()}requestAnimationFrame(loop)}
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').textContent='เปิดกล้อง'}
+function size(el,w,h){src=el;cv.width=640;cv.height=Math.round(640*h/w)}
+$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
+$('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{stop();size(i,i.width,i.height);frame()};i.onerror=()=>$('msg').textContent='เปิดรูปนี้ไม่ได้';i.src=URL.createObjectURL(file);e.target.value=''};
+const pos=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.max(0,Math.min(.999,v));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
+cv.onpointerdown=e=>{if(src){start=pos(e);cv.setPointerCapture(e.pointerId)}};
+cv.onpointerup=e=>{if(!start)return;const q=pos(e),p=P();
+if(!p.tray){const w=Math.abs(q[0]-start[0]),h=Math.abs(q[1]-start[1]);if(w>.05&&h>.05)p.tray=[Math.min(q[0],start[0]),Math.min(q[1],start[1]),w,h]}
+else{x.drawImage(src,0,0,cv.width,cv.height);p.seeds.push([...x.getImageData(q[0]*cv.width,q[1]*cv.height,1,1).data].slice(0,3))}
+start=null;keep();frame()};
+['tw','tol','min','max'].forEach(n=>$(n).oninput=()=>{P()[n]=n==='tw'||n==='tol'?+$(n).value:$(n).value;keep();frame()});
+$('prof').onchange=()=>{S.i=+$('prof').value;keep();fill();frame()};
+$('add').onclick=()=>{const n=$('name').value.trim();if(!n)return;S.p.push(blank(n));S.i=S.p.length-1;$('name').value='';keep();fill();frame()};
+$('re').onclick=()=>{const p=P();p.tray=null;p.seeds=[];p.samples=[];keep();fill();frame()};
+$('teach').onclick=()=>{const g=+$('real').value;if(!area||!(g>0)){$('k').textContent='ต้องเห็นพื้นที่สีเขียว และกรอกน้ำหนักก่อน';return}P().samples.push({a:area,g});$('real').value='';keep();fill();frame()};
+$('test').onclick=()=>{const g=+$('real').value;$('k').textContent=est&&g>0?'ทาย '+est+' ก. จริง '+g+' ก. คลาดเคลื่อน '+(Math.abs(est-g)/g*100).toFixed(1)+'%':'ต้องมีค่าที่ทาย และกรอกน้ำหนักจริงก่อน'};
+$('save').onclick=()=>{if(!est)return;S.log.push([new Date().toLocaleString('th-TH'),P().name,est+' ก.',$('st').textContent]);keep();logs()};
+$('clr').onclick=()=>{if($('clr').textContent==='ล้างประวัติ'){$('clr').textContent='กดอีกครั้งเพื่อยืนยัน';return}S.log=[];$('clr').textContent='ล้างประวัติ';keep();logs()};
+$('csv').onclick=()=>{const t=$('txt');t.hidden=false;t.value='เวลา,ชนิด,น้ำหนัก,ผล\n'+S.log.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{})};
+fill();logs();
+</script>
+</body>
+</html>
