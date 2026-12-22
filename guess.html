@@ -13,7 +13,7 @@ button,a{display:inline-block;margin:6px;padding:12px 18px;border:0;border-radiu
 </head>
 <body>
 <h1>🤖 AI ทายน้ำหนัก</h1>
-<p>ค่าที่แสดงเป็นน้ำหนักทั่วไปของของชนิดนั้น ไม่ได้ชั่งจริง</p>
+<p>คำนวณจากขนาดพิกเซลเทียบกับชิ้นที่สอนไว้ เป็นค่าประมาณ</p>
 <a href="index.html">← กลับหน้าสอน/ทดสอบ</a><button id="go">เริ่ม</button>
 <p id="msg" aria-live="polite"></p>
 <canvas id="cv" width="640" height="480"></canvas>
@@ -24,17 +24,18 @@ button,a{display:inline-block;margin:6px;padding:12px 18px;border:0;border-radiu
 <script>
 const W={banana:['กล้วย','100–180 ก.'],apple:['แอปเปิล','150–250 ก.'],orange:['ส้ม','130–250 ก.'],carrot:['แครอท','60–150 ก.'],broccoli:['บรอกโคลี','200–500 ก.'],sandwich:['แซนด์วิช','120–250 ก.'],'hot dog':['ฮอตดอก','80–150 ก.'],donut:['โดนัท','50–100 ก.'],pizza:['พิซซ่า','ชิ้น/ถาด 100–800 ก.'],cake:['เค้ก','80 ก.–1.5 กก.'],bottle:['ขวด','20 ก. (เปล่า) – 1.6 กก. (เต็ม)'],cup:['แก้ว','10–500 ก.'],bowl:['ชาม','100–600 ก.'],fork:['ส้อม','20–60 ก.'],spoon:['ช้อน','20–60 ก.'],knife:['มีด','30–200 ก.'],'cell phone':['มือถือ','150–240 ก.'],laptop:['โน้ตบุ๊ก','1–3 กก.'],keyboard:['คีย์บอร์ด','0.4–1.2 กก.'],mouse:['เมาส์','60–150 ก.'],book:['หนังสือ','150–800 ก.'],scissors:['กรรไกร','30–150 ก.'],person:['คน','ไม่ทาย']};
 const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d'),vd=document.createElement('video');vd.muted=true;vd.playsInline=true;
-let found=[],mine={};try{mine=JSON.parse(localStorage.getItem('myw'))||{}}catch(e){}
-const label=c=>{const n=W[c],name=n?n[0]:c;return name+': '+(mine[c]?mine[c]+' ก. (ที่สอนไว้)':n?'ทาย '+n[1]:'ยังไม่มีข้อมูลน้ำหนัก')};
+let found=[],mine={};try{mine=JSON.parse(localStorage.getItem('mywk'))||{}}catch(e){}
+const vol=o=>Math.pow(o.bbox[2]*o.bbox[3]/(cv.width*cv.width),1.5);
+const label=o=>{const c=o.class,name=W[c]?W[c][0]:c,px=Math.round(o.bbox[2]*o.bbox[3]).toLocaleString();return name+': '+(mine[c]?'≈ '+Math.round(mine[c]*vol(o))+' ก.':'ยังไม่ได้สอน')+' ('+px+' px)'};
 const iou=(a,b)=>{const w=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),h=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));return w*h/(a[2]*a[3]+b[2]*b[3]-w*h)};
-$('sv').onclick=()=>{const c=$('cls').value,g=+$('g').value;if(!c||!(g>0))return;mine[c]=g;try{localStorage.setItem('myw',JSON.stringify(mine))}catch(e){}$('g').value=''};
+$('sv').onclick=()=>{const c=$('cls').value,g=+$('g').value;const o=found.find(f=>f.class===c);if(!o||!(g>0)){$('msg').textContent='ให้ของอยู่ในกรอบ แล้วกรอกน้ำหนักก่อนกดจำไว้';return}mine[c]=g/vol(o);$('msg').textContent='จำแล้ว';try{localStorage.setItem('mywk',JSON.stringify(mine))}catch(e){}$('g').value=''};
 $('go').onclick=async()=>{$('go').disabled=true;try{
 $('msg').textContent='กำลังโหลด AI (ครั้งแรกอาจนาน)...';
 const model=await cocoSsd.load();
 vd.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}}});await vd.play();vd.srcObject.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
 cv.width=vd.videoWidth;cv.height=vd.videoHeight;$('msg').textContent='เอาของมาโชว์หน้ากล้องได้เลย';
 (function draw(){x.drawImage(vd,0,0);const u=cv.width/640;x.lineWidth=3*u;x.strokeStyle='#fde047';x.strokeRect(cv.width*.2,cv.height*.15,cv.width*.6,cv.height*.7);x.font='bold '+Math.round(20*u)+'px system-ui';
-for(const o of found){const[a,b,c,d]=o.bbox,t=label(o.class);x.strokeStyle='#22d3ee';x.strokeRect(a,b,c,d);const y=Math.max(28*u,b);x.fillStyle='#000c';x.fillRect(a,y-28*u,x.measureText(t).width+12*u,28*u);x.fillStyle='#67e8f9';x.fillText(t,a+6*u,y-7*u)}
+for(const o of found){const[a,b,c,d]=o.bbox,t=label(o);x.strokeStyle='#22d3ee';x.strokeRect(a,b,c,d);const y=Math.max(28*u,b);x.fillStyle='#000c';x.fillRect(a,y-28*u,x.measureText(t).width+12*u,28*u);x.fillStyle='#67e8f9';x.fillText(t,a+6*u,y-7*u)}
 requestAnimationFrame(draw)})();
 const roi=document.createElement('canvas'),rx=roi.getContext('2d');
 (async function scan(){const L=cv.width*.2,T=cv.height*.15;roi.width=cv.width*.6;roi.height=cv.height*.7;rx.drawImage(vd,L,T,roi.width,roi.height,0,0,roi.width,roi.height);
@@ -43,7 +44,7 @@ found=got.map(o=>{const i=old.findIndex(p=>p.class===o.class&&iou(p.bbox,o.bbox)
 for(const p of old)if(++p.miss<4)found.push(p);
 const names=[...new Set(found.map(o=>o.class))];
 if(names.length&&document.activeElement!==$('cls')){const cur=$('cls').value;$('cls').replaceChildren(...names.map(n=>new Option(W[n]?W[n][0]:n,n,false,n===cur)))}
-$('list').replaceChildren(...found.map(o=>{const e=document.createElement('div');e.textContent=label(o.class);return e}));
+$('list').replaceChildren(...found.map(o=>{const e=document.createElement('div');e.textContent=label(o);return e}));
 setTimeout(scan,150)})();
 }catch(e){$('go').disabled=false;$('msg').textContent='เริ่มไม่ได้ ตรวจอินเทอร์เน็ตและการอนุญาตกล้อง'}};
 </script>
