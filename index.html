@@ -71,9 +71,10 @@ let parts=[],hist=[];
 function detect(){
 const p=P(),W=off.width=mask.width=320,H=off.height=mask.height=Math.round(320*cv.height/cv.width);ox.drawImage(src,0,0,W,H);
 const d=ox.getImageData(0,0,W,H).data,ch=[[],[],[]],m=Math.round(W*.05);
-for(let y=0;y<H;y+=3)for(let q=0;q<W;q+=3)if(y<m||y>=H-m||q<m||q>=W-m)for(let c=0;c<3;c++)ch[c].push(d[(y*W+q)*4+c]);
+const L=Math.round(W*.2),R=W-L,T=Math.round(H*.15),B=H-T;
+for(let y=T;y<B;y+=3)for(let q=L;q<R;q+=3)if(y<T+m||y>=B-m||q<L+m||q>=R-m)for(let c=0;c<3;c++)ch[c].push(d[(y*W+q)*4+c]);
 const bg=ch.map(a=>a.sort((u,v)=>u-v)[a.length>>1]),min=(bg[0]+bg[1]+bg[2])*.85,t2=p.tol*p.tol,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
-for(let i=0;i<W*H;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],u=r-bg[0],v=g-bg[1],w=b-bg[2];if(u*u+v*v+w*w>t2&&r+g+b>min)fg[i]=1}
+for(let i=0;i<W*H;i++){const X=i%W,Y=(i-X)/W;if(X<L||X>=R||Y<T||Y>=B)continue;const r=d[i*4],g=d[i*4+1],b=d[i*4+2],u=r-bg[0],v=g-bg[1],w=b-bg[2];if(u*u+v*v+w*w>t2&&r+g+b>min)fg[i]=1}
 parts=[];let n=0;
 for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
 while(st.length){const j=st.pop(),q=j%W,y=(j-q)/W;px.push(j);sx+=q;sy+=y;
@@ -86,6 +87,7 @@ hist.push(area);if(!stream||hist.length>5)hist=hist.slice(stream?-5:-1);
 area=[...hist].sort((u,v)=>u-v)[hist.length>>1];est=Math.round(area*k)}
 function paint(){
 x.drawImage(src,0,0,cv.width,cv.height);x.drawImage(mask,0,0,cv.width,cv.height);
+x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(cv.width*.2,cv.height*.15,cv.width*.6,cv.height*.7);
 x.font='bold 15px system-ui';x.textAlign='center';x.fillStyle='#fff';
 parts.forEach((o,i)=>x.fillText('#'+(i+1)+(o.g?' '+o.g+'ก.':''),o.x*cv.width,o.y*cv.height+5))}
 function frame(){
