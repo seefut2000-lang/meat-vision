@@ -14,9 +14,10 @@ input{display:block;margin-top:6px;font-size:16px;max-width:100%}canvas{width:10
 <body>
 <a href="index.html">← กลับหน้าหลัก</a>
 <h2>ทายน้ำหนักด้วยโมเดลที่เทรนแล้ว</h2>
-<div class="c"><label>1. โหลดโมเดล (model.json)<input type="file" id="mf" accept=".json"></label><div id="ms">ยังไม่ได้โหลดโมเดล</div></div>
-<div class="c"><label>2. ใส่ภาพเนื้อชิ้นเดียว พื้นหลังดำ (เลือกได้หลายภาพของชิ้นเดียวกัน)<input type="file" id="f" accept="image/*" multiple></label></div>
+<div class="c"><label>1. โหลดโมเดล (model.json หรือ ZIP)<input type="file" id="mf" accept=".json,.zip"></label><div id="ms">ยังไม่ได้โหลดโมเดล</div></div>
+<div class="c"><label>2. ใส่ภาพเนื้อชิ้นเดียว พื้นหลังดำ (เลือกหลายภาพ หรือ ZIP ได้)<input type="file" id="f" accept="image/*,.zip" multiple></label></div>
 <div class="c"><div id="w">— ก.</div><div id="list"></div><div id="warn" aria-live="polite"></div><div id="views"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 let M=null;
 const $=i=>document.getElementById(i);
@@ -70,19 +71,35 @@ function features(rgba,W,H,thr){
 const predict=v=>M.features.reduce((s,n,i)=>s+M.coef[i]*(v[n]-M.mean[i])/M.scale[i],M.intercept);
 
 $('mf').onchange=async e=>{
-  try{const m=JSON.parse(await e.target.files[0].text());
+  try{const file=e.target.files[0];let text;
+    if(/\.zip$/i.test(file.name)){
+      const z=await JSZip.loadAsync(file),j=z.file(/(^|\/)model\.json$/)[0];
+      if(!j){M=null;$('ms').textContent='ใน ZIP ไม่มี model.json (ไฟล์ .joblib ใช้บนเว็บไม่ได้ ต้องแปลงเป็น model.json ก่อน)';return}
+      text=await j.async('string');
+    }else text=await file.text();
+    const m=JSON.parse(text);
     if(![m.features,m.mean,m.scale,m.coef,m.image_size,m.area_range].every(Array.isArray))throw 0;
     M=m;$('ms').textContent='โหลดโมเดลแล้ว';run();
   }catch(err){M=null;$('ms').textContent='ไฟล์โมเดลไม่ถูกต้อง'}
 };
 $('f').onchange=()=>run();
 async function run(){
-  const files=[...$('f').files];
+  const files=[];
+  try{for(const f of $('f').files){
+    if(!/\.zip$/i.test(f.name)){files.push({name:f.name,group:'',blob:f});continue}
+    const z=await JSZip.loadAsync(f);
+    for(const en of z.file(/\.(png|jpe?g)$/i)){
+      if(en.name.startsWith('__MACOSX'))continue;
+      const part=en.name.split('/');
+      files.push({name:part.pop(),group:part.pop()||'',blob:await en.async('blob')});
+    }
+  }}catch(e){$('warn').textContent='เปิด ZIP ไม่ได้';return}
+  if($('f').files.length&&!files.length){$('warn').textContent='ใน ZIP ไม่มีภาพ';return}
   $('views').replaceChildren();$('list').textContent='';$('w').textContent='— ก.';
   if(!M){$('warn').textContent=files.length?'โหลดโมเดลก่อน':'';return}
-  const out=[],lines=[],warn=new Set();
+  const groups=new Map(),lines=[],warn=new Set();
   for(const file of files){
-    let img;try{img=await createImageBitmap(file)}catch(e){warn.add('เปิดภาพไม่ได้: '+file.name);continue}
+    let img;try{img=await createImageBitmap(file.blob)}catch(e){warn.add('เปิดภาพไม่ได้: '+file.name);continue}
     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
     const x=c.getContext('2d');x.drawImage(img,0,0);
     const f=features(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,M.threshold);
@@ -91,10 +108,17 @@ async function run(){
     if(f.v.area<M.area_range[0]||f.v.area>M.area_range[1])warn.add('ขนาดชิ้นอยู่นอกช่วงที่เคยเทรน ผลเชื่อถือไม่ได้');
     x.strokeStyle='#22d3ee';x.lineWidth=3;x.beginPath();f.pts.forEach(p=>x.lineTo(...p));x.closePath();x.stroke();
     $('views').append(c);
-    const g=predict(f.v);out.push(g);lines.push(file.name+': '+g.toFixed(2)+' ก.');
+    const g=predict(f.v);
+    if(!groups.has(file.group))groups.set(file.group,[]);groups.get(file.group).push(g);
+    lines.push((file.group?file.group+' / ':'')+file.name+': '+g.toFixed(2)+' ก.');
   }
   $('list').replaceChildren(...lines.map(t=>Object.assign(document.createElement('div'),{textContent:t})));
-  if(out.length){const g=out.reduce((a,b)=>a+b)/out.length;$('w').textContent=g>0?g.toFixed(2)+' ก.':'ประเมินไม่ได้'}
+  const fmt=a=>{const g=a.reduce((x,y)=>x+y)/a.length;return g>0?g.toFixed(2)+' ก.':'ประเมินไม่ได้'};
+  if(groups.size===1)$('w').textContent=fmt([...groups.values()][0]);
+  else if(groups.size>1){
+    $('w').textContent=groups.size+' ชิ้น';
+    $('list').prepend(...[...groups].sort().map(([n,a])=>Object.assign(document.createElement('b'),{textContent:(n||'ภาพเดี่ยว')+': '+fmt(a),style:'display:block'})));
+  }
   $('warn').textContent=[...warn].join('\n');
 }
 </script>
