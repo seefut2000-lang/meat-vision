@@ -38,7 +38,7 @@ body.run .teach{display:none!important}nav button[aria-pressed="false"]{filter:g
 </head>
 <body>
 <header>⚖️ MEAT VISION STATION<small>ระบบประมาณน้ำหนักเนื้อด้วยกล้อง</small></header>
-<nav style="max-width:1100px;margin:auto;padding:8px 14px 0"><button id="mt" aria-pressed="true">1. สอนแอพ</button><button id="mr" aria-pressed="false">2. ทดสอบจริง</button><a href="guess.html" style="display:inline-block;margin-left:6px;color:#67e8f9">3. ทายของทั่วไป →</a></nav>
+<nav style="max-width:1100px;margin:auto;padding:8px 14px 0"><button id="mt" aria-pressed="true">1. สอนแอพ</button><button id="mr" aria-pressed="false">2. ทดสอบจริง</button><a href="guess.html" style="display:inline-block;margin-left:6px;color:#67e8f9">3. ทายของทั่วไป →</a><a href="qc.html" style="display:inline-block;margin-left:10px;color:#67e8f9">4. QC อาหารเปียก →</a></nav>
 <main>
 <div class="l">
 <div class="c"><div id="msg" aria-live="polite" style="font-weight:600;margin-bottom:8px">เปิดกล้องหรือใส่รูปเพื่อเริ่ม</div>
@@ -114,6 +114,24 @@ function mode(run){document.body.classList.toggle('run',run);$('mt').setAttribut
 if(run&&!kOf(P()))$('k').textContent='ยังไม่ได้สอนค่า';if(run&&!stream)$('cam').click();if(run&&!kOf(P()))alert('ชนิดนี้ยังไม่ได้สอนค่า ให้สอนในหน้า 1 ก่อน')}
 $('mt').onclick=()=>mode(false);$('mr').onclick=()=>mode(true);
 fill();logs();
+</script>
+<div class="c teach" style="max-width:1100px;margin:0 auto 14px"><b>เก็บข้อมูลไว้เทรน</b>
+<label>น้ำหนักจริงของของในกรอบ (ก.)<input type="number" id="dg" min="1"></label>
+<button id="dsave">เก็บข้อมูล</button><button id="dzip">ดาวน์โหลด ZIP</button><div id="dmsg" aria-live="polite"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const db=new Promise((ok,no)=>{const r=indexedDB.open('meatdata',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const dsay=t=>$('dmsg').textContent=t,total=()=>tx('readonly',o=>o.count());
+total().then(n=>dsay('เก็บแล้ว '+n+' ตัวอย่าง')).catch(()=>dsay('เบราว์เซอร์นี้เก็บข้อมูลไม่ได้'));
+$('dsave').onclick=async()=>{const g=+$('dg').value;if(!src||!(g>0)){dsay('เปิดกล้อง และกรอกน้ำหนักก่อน');return}
+const c=document.createElement('canvas');c.width=src.videoWidth||src.width;c.height=src.videoHeight||src.height;c.getContext('2d').drawImage(src,0,0);
+const row={time:new Date().toISOString(),type:P().name,grams:g,area_cm2:+area.toFixed(1),pieces:parts.length,view_cm:P().tw,img:c.toDataURL('image/jpeg',.9)};
+try{await tx('readwrite',o=>o.add(row));$('dg').value='';dsay('เก็บแล้ว '+await total()+' ตัวอย่าง')}catch(e){dsay('บันทึกไม่สำเร็จ พื้นที่อาจเต็ม')}};
+$('dzip').onclick=async()=>{const rows=await tx('readonly',o=>o.getAll());if(!rows.length){dsay('ยังไม่มีข้อมูล');return}
+const z=new JSZip();let csv='\ufefffile,time,type,grams,area_cm2,pieces,view_cm\n';
+rows.forEach((r,i)=>{const f='images/'+String(i+1).padStart(4,'0')+'.jpg';z.file(f,r.img.split(',')[1],{base64:true});csv+=[f,r.time,'"'+r.type.replace(/"/g,'""')+'"',r.grams,r.area_cm2,r.pieces,r.view_cm].join(',')+'\n'});
+z.file('data.csv',csv);const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob'}));a.download='meat-dataset.zip';a.click()};
 </script>
 </body>
 </html>
