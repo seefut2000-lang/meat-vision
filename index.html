@@ -133,6 +133,6 @@ const z=new JSZip();let csv='\ufefffile,time,type,grams,area_cm2,pieces,view_cm\
 rows.forEach((r,i)=>{const f='images/'+String(i+1).padStart(4,'0')+'.jpg';z.file(f,r.img.split(',')[1],{base64:true});csv+=[f,r.time,'"'+r.type.replace(/"/g,'""')+'"',r.grams,r.area_cm2,r.pieces,r.view_cm].join(',')+'\n'});
 z.file('data.csv',csv);const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob'}));a.download='meat-dataset.zip';a.click()};
 </script>
-<script src="trained.js?v=5"></script>
+<script src="trained.js?v=6"></script>
 </body>
 </html>

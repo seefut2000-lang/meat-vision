@@ -36,6 +36,18 @@ function predict(f,k){
   const v={area:f.area*k*k,area_1_5:(f.area*k*k)**1.5,perimeter:f.perimeter*k,length:f.length*k,width:f.width*k,solidity:f.solidity};
   return M.features.reduce((s,n,i)=>s+M.coef[i]*(v[n]-M.mean[i])/M.scale[i],M.intercept)}
 
+let view='both',full=true;
+try{view=localStorage.getItem('view')||'both';full=localStorage.getItem('full')!=='0'}catch(e){}
+const green2=(out,px)=>{for(const j of px){out.data[j*4+1]=230;out.data[j*4+3]=110}};
+/* ขยายจากจุดสว่างชัดไปยังส่วนคล้ำที่ติดกัน แล้วอุดรูในชิ้น */
+function grow(fg,weak,W,H){
+  const st=[];for(let i=0;i<W*H;i++)if(fg[i])st.push(i);
+  const near=j=>[j%W?j-1:-1,j%W<W-1?j+1:-1,j-W,j+W];
+  while(st.length)for(const q of near(st.pop()))if(q>=0&&q<W*H&&!fg[q]&&weak(q)){fg[q]=1;st.push(q)}
+  const bk=new Uint8Array(W*H),add=q=>{if(q>=0&&q<W*H&&!fg[q]&&!bk[q]){bk[q]=1;st.push(q)}};
+  for(let i=0;i<W*H;i++)if(i<W||i>=W*(H-1)||i%W===0||i%W===W-1)add(i);
+  while(st.length)near(st.pop()).forEach(add);
+  for(let i=0;i<W*H;i++)if(!bk[i])fg[i]=1}
 let way='auto',pts=[],done=false,lock=null,off5=0;
 const reset=()=>{lock=null;off5=0;gs=[];shown=null};
 let diff=0;
@@ -64,19 +76,20 @@ detect=function(){
   let bg=0,sum=hg[0];while(sum<W*H/2)sum+=hg[++bg];
   bgl=bg;
   for(let i=0;i<W*H;i++)if(gray[i]-bg>sens)fg[i]=1;
-  found=[];parts=[];
+  if(full)grow(fg,q=>gray[q]-bg>sens*.5||d[q*4]-bg>sens,W,H);
+  found=[];parts=[];const pix=[];
   const k=cal||M.image_size[0]/(stream?R.fw*900/1920:R.fw);
   for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
     while(st.length){const j=st.pop(),a=j%W,b=(j-a)/W;px.push(j);sx+=a;sy+=b;
       for(const[dx,dy]of D){const X=a+dx,Y=b+dy,q=Y*W+X;if(X>=0&&X<W&&Y>=0&&Y<H&&fg[q]===1){fg[q]=2;st.push(q)}}}
-    if(px.length<W*H*.0005||px.length>W*H*.25)continue;
+    if(px.length<W*H*.0005||px.length>W*H*(full?.6:.25))continue;
     if(px.some(j=>j<W||j>=W*(H-1)||j%W===0||j%W===W-1))continue; /* ติดขอบ = ไม่ใช่ชิ้นเนื้อ */
     const c=trace(i,fg,W,H);if(c.length<3)continue;
     const f=shape(c),g=Math.max(0,predict(f,k));found.push(f);
-    parts.push({poly:simplify(c,3).map(q=>[q[0]/W,q[1]/H]),g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});}
-  mx.putImageData(out,0,0);
+    pix.push(px);parts.push({poly:simplify(c,full?1.5:3).map(q=>[q[0]/W,q[1]/H]),g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});}
   /* ตัดจุดรบกวน: ชิ้นที่เล็กกว่า 15% ของชิ้นใหญ่สุด */
   const big=Math.max(0,...found.map(f=>f.area)),ok=found.map(f=>f.area>=big*.15);
+  pix.filter((_,i)=>ok[i]).forEach(px=>green2(out,px));mx.putImageData(out,0,0);
   parts=parts.filter((_,i)=>ok[i]);found=found.filter((_,i)=>ok[i]);
   const total=parts.reduce((s,o)=>s+o.g,0);
   /* วัตถุเปลี่ยน: เริ่มนับใหม่ / เปลี่ยนน้อย: ใช้ค่ากลาง 15 ครั้งล่าสุด */
@@ -106,6 +119,7 @@ function manual(){
   const a=t.getImageData(0,0,W,H).data,fg=new Uint8Array(W*H);let first=-1;
   for(let i=0;i<W*H;i++)if(a[i*4+3]>127){fg[i]=1;if(first<0)first=i}
   if(first<0)return;
+  const out=mx.createImageData(W,H);green2(out,[...fg.keys()].filter(i=>fg[i]));mx.putImageData(out,0,0);
   const f=shape(trace(first,fg,W,H));if(!(f.area>0))return;
   est=+Math.max(0,predict(f,cal||M.image_size[0]/(stream?R.fw*900/1920:R.fw))).toFixed(2);
   found=[f];parts=[{g:est,poly:pts,x:pts.reduce((s,p)=>s+p[0],0)/pts.length,y:pts.reduce((s,p)=>s+p[1],0)/pts.length}]}
@@ -164,10 +178,11 @@ const oldPaint=paint;
 paint=function(){
   if(!M){oldPaint();return}
   const R=rect();if(isOld())x.drawImage(off,0,0,cv.width,cv.height);else x.drawImage(src,R.x,R.y,R.w,R.h,0,0,cv.width,cv.height);
+  if(view!=='poly'&&!drag&&parts.length)x.drawImage(mask,0,0,cv.width,cv.height);
   if(way==='poly'&&!done&&pts.length){x.strokeStyle=x.fillStyle='#fde047';x.lineWidth=2;x.beginPath();
     pts.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.stroke();pts.forEach(q=>x.fillRect(q[0]*cv.width-3,q[1]*cv.height-3,6,6))}
   if(!drag){x.strokeStyle='#22ff88';x.lineWidth=3;
-    parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke();
+    if(view!=='mask')parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke();
       x.fillStyle='#fde047';o.poly.forEach(q=>x.fillRect(q[0]*cv.width-3,q[1]*cv.height-3,6,6))});x.fillStyle='#fff';x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
     parts.forEach(o=>x.fillText(o.g+'ก.',o.x*cv.width,o.y*cv.height-12))}
   else{x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(drag.a.x*cv.width,drag.a.y*cv.height,(drag.b.x-drag.a.x)*cv.width,(drag.b.y-drag.a.y)*cv.height)}};
@@ -203,8 +218,13 @@ sl.innerHTML='ความไวตรวจจับ (เลื่อนขว�
 box.append(sl);$('sens').value=sens;
 $('sens').oninput=()=>{sens=+$('sens').value;try{localStorage.setItem('sens',sens)}catch(e){}gs=[];if(src)frame()};
 const wb=document.createElement('div');
-wb.innerHTML='<label>วิธีจับวัตถุ<select id="way"><option value="auto">อัตโนมัติ (โพลิกอน)</option><option value="poly">วาดโพลิกอนเอง</option></select></label><button id="pdone">เสร็จ</button><button id="pundo">ย้อนจุด</button><button id="again">วัดใหม่</button>';
+wb.innerHTML='<label>วิธีจับวัตถุ<select id="way"><option value="auto">อัตโนมัติ</option><option value="poly">วาดโพลิกอนเอง</option></select></label><button id="pdone">เสร็จ</button><button id="pundo">ย้อนจุด</button><button id="again">วัดใหม่</button>';
 box.append(wb);
+const vb=document.createElement('div');
+vb.innerHTML='<label>การแสดงผล<select id="view"><option value="both">Mask + โพลิกอน</option><option value="mask">Mask สีเขียว</option><option value="poly">โพลิกอน</option></select></label><label><input type="checkbox" id="full"> ตรวจจับส่วนคล้ำให้ครบ (เปลี่ยนแล้วต้องปรับเทียบใหม่)</label>';
+box.append(vb);$('view').value=view;$('full').checked=full;
+$('view').onchange=()=>{view=$('view').value;try{localStorage.setItem('view',view)}catch(e){}if(src)paint()};
+$('full').onchange=()=>{full=$('full').checked;try{localStorage.setItem('full',full?'1':'0')}catch(e){}reset();if(src)frame()};
 const sync=()=>{$('pdone').hidden=$('pundo').hidden=way!=='poly';if(src)frame()};
 $('way').onchange=()=>{way=$('way').value;pts=[];done=false;reset();sync()};
 $('pdone').onclick=()=>{if(pts.length<3){$('tms').textContent='ต้องแตะอย่างน้อย 3 จุด';return}done=true;say();frame()};
@@ -213,7 +233,7 @@ $('again').onclick=()=>{pts=[];done=false;reset();if(src)frame()};
 $('f').addEventListener('change',()=>{pts=[];done=false;reset()});
 $('cam').addEventListener('click',()=>{reset()});
 sync();say();
-box.querySelector('b').textContent='โมเดลที่เทรนแล้ว (v5)';
+box.querySelector('b').textContent='โมเดลที่เทรนแล้ว (v6)';
 
 /* ถ่ายรูป: ดาวน์โหลดทันที และเก็บลงชุดข้อมูลเดียวกับปุ่ม “ดาวน์โหลด ZIP” */
 const shot=document.createElement('button');shot.textContent='📷 ถ่ายรูปบันทึก';
