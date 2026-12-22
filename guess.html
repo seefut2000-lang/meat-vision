@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI ทายน้ำหนัก</title>
+<style>
+body{margin:0;background:#060b14;color:#e6f6ff;font-family:system-ui,sans-serif;text-align:center;padding:14px}
+canvas{width:100%;max-width:720px;border:1px solid #22d3ee;border-radius:12px;box-shadow:0 0 24px #22d3ee55}
+button,a{display:inline-block;margin:6px;padding:12px 18px;border:0;border-radius:10px;background:#0e7490;color:#fff;font-size:16px;text-decoration:none}
+#list{font-size:22px;color:#67e8f9;line-height:1.7}
+</style>
+</head>
+<body>
+<h1>🤖 AI ทายน้ำหนัก</h1>
+<p>ค่าที่แสดงเป็นน้ำหนักทั่วไปของของชนิดนั้น ไม่ได้ชั่งจริง</p>
+<a href="index.html">← กลับหน้าสอน/ทดสอบ</a><button id="go">เริ่ม</button>
+<p id="msg" aria-live="polite"></p>
+<canvas id="cv" width="640" height="480"></canvas>
+<div id="list"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const W={banana:['กล้วย','100–180 ก.'],apple:['แอปเปิล','150–250 ก.'],orange:['ส้ม','130–250 ก.'],carrot:['แครอท','60–150 ก.'],broccoli:['บรอกโคลี','200–500 ก.'],sandwich:['แซนด์วิช','120–250 ก.'],'hot dog':['ฮอตดอก','80–150 ก.'],donut:['โดนัท','50–100 ก.'],pizza:['พิซซ่า','ชิ้น/ถาด 100–800 ก.'],cake:['เค้ก','80 ก.–1.5 กก.'],bottle:['ขวด','20 ก. (เปล่า) – 1.6 กก. (เต็ม)'],cup:['แก้ว','10–500 ก.'],bowl:['ชาม','100–600 ก.'],fork:['ส้อม','20–60 ก.'],spoon:['ช้อน','20–60 ก.'],knife:['มีด','30–200 ก.'],'cell phone':['มือถือ','150–240 ก.'],laptop:['โน้ตบุ๊ก','1–3 กก.'],keyboard:['คีย์บอร์ด','0.4–1.2 กก.'],mouse:['เมาส์','60–150 ก.'],book:['หนังสือ','150–800 ก.'],scissors:['กรรไกร','30–150 ก.'],person:['คน','ไม่ทาย']};
+const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d'),vd=document.createElement('video');vd.muted=true;vd.playsInline=true;
+let found=[];
+$('go').onclick=async()=>{$('go').disabled=true;try{
+$('msg').textContent='กำลังโหลด AI (ครั้งแรกอาจนาน)...';
+const model=await cocoSsd.load();
+vd.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640}}});await vd.play();
+cv.width=vd.videoWidth;cv.height=vd.videoHeight;$('msg').textContent='เอาของมาโชว์หน้ากล้องได้เลย';
+(function draw(){x.drawImage(vd,0,0);x.lineWidth=3;x.strokeStyle=x.fillStyle='#22d3ee';x.font='bold 20px system-ui';
+for(const o of found){const[a,b,c,d]=o.bbox,n=W[o.class];x.strokeRect(a,b,c,d);x.fillText(n?n[0]:o.class,a+4,Math.max(22,b-6))}
+requestAnimationFrame(draw)})();
+(async function scan(){found=(await model.detect(vd)).filter(o=>o.score>.5);
+$('list').replaceChildren(...found.map(o=>{const e=document.createElement('div'),n=W[o.class];e.textContent=(n?n[0]+': '+n[1]:o.class+': ยังไม่มีข้อมูลน้ำหนัก')+' · มั่นใจ '+Math.round(o.score*100)+'%';return e}));
+setTimeout(scan,300)})();
+}catch(e){$('go').disabled=false;$('msg').textContent='เริ่มไม่ได้ ตรวจอินเทอร์เน็ตและการอนุญาตกล้อง'}};
+</script>
+</body>
+</html>
