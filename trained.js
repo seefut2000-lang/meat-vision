@@ -36,7 +36,11 @@ function predict(f,k){
   const v={area:f.area*k*k,area_1_5:(f.area*k*k)**1.5,perimeter:f.perimeter*k,length:f.length*k,width:f.width*k,solidity:f.solidity};
   return M.features.reduce((s,n,i)=>s+M.coef[i]*(v[n]-M.mean[i])/M.scale[i],M.intercept)}
 
-let found=[],gs=[],bgl=0,sens=40;
+let found=[],gs=[],bgl=0,sens=40,ema=null,shown=null,lastN=0;
+/* ลดจุดของเส้นขอบให้เป็นโพลิกอน (Ramer-Douglas-Peucker) สำหรับแสดงผล */
+function simplify(p,e){if(p.length<3)return p;const a=p[0],b=p[p.length-1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);let m=0,k=0;
+  for(let i=1;i<p.length-1;i++){const d=l?Math.abs(dy*(p[i][0]-a[0])-dx*(p[i][1]-a[1]))/l:Math.hypot(p[i][0]-a[0],p[i][1]-a[1]);if(d>m){m=d;k=i}}
+  return m>e?simplify(p.slice(0,k+1),e).slice(0,-1).concat(simplify(p.slice(k),e)):[a,b]}
 try{sens=+localStorage.getItem('sens')||40}catch(e){}
 const oldDetect=detect,oldFrame=frame;
 detect=function(){
@@ -48,7 +52,11 @@ detect=function(){
   const d=ox.getImageData(0,0,W,H).data,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
   /* เทียบกับความสว่างพื้นหลัง (ค่ากลางของภาพ) ไม่ใช่ค่าคงที่ */
   const gray=new Uint8Array(W*H),hg=new Uint32Array(256);
-  for(let i=0;i<W*H;i++){gray[i]=Math.round(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]);hg[gray[i]]++}
+  if(!stream||!ema||ema.length!==W*H)ema=null;
+  for(let i=0;i<W*H;i++){let v=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+    if(ema&&Math.abs(v-ema[i])<30)v=ema[i]*.7+v*.3; /* เฉลี่ยข้ามเฟรมลด noise */
+    gray[i]=Math.round(v);hg[gray[i]]++}
+  if(stream)ema=Float32Array.from(gray);
   let bg=0,sum=hg[0];while(sum<W*H/2)sum+=hg[++bg];
   bgl=bg;
   for(let i=0;i<W*H;i++)if(gray[i]-bg>sens)fg[i]=1;
@@ -61,11 +69,16 @@ detect=function(){
     if(px.some(j=>j<W||j>=W*(H-1)||j%W===0||j%W===W-1))continue; /* ติดขอบ = ไม่ใช่ชิ้นเนื้อ */
     const c=trace(i,fg,W,H);if(c.length<3)continue;
     const f=shape(c),g=Math.max(0,predict(f,k));found.push(f);
-    parts.push({g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});
-    for(const j of px){out.data[j*4+1]=230;out.data[j*4+3]=110}}
+    parts.push({poly:simplify(c,1.5).map(q=>[q[0]/W,q[1]/H]),g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});}
   mx.putImageData(out,0,0);
-  gs.push(parts.reduce((s,o)=>s+o.g,0));gs=stream?gs.slice(-5):gs.slice(-1);
-  area=0;est=+[...gs].sort((a,b)=>a-b)[gs.length>>1].toFixed(2)};
+  const total=parts.reduce((s,o)=>s+o.g,0);
+  /* วัตถุเปลี่ยน: เริ่มนับใหม่ / เปลี่ยนน้อย: ใช้ค่ากลาง 15 ครั้งล่าสุด */
+  if(!stream||parts.length!==lastN||(shown!==null&&Math.abs(total-shown)>.25)){gs=[];shown=null}
+  lastN=parts.length;gs.push(total);gs=gs.slice(-15);
+  const med=[...gs].sort((a,b)=>a-b)[gs.length>>1];
+  if(shown===null||gs.length<8||Math.abs(med-shown)>.03)shown=med;
+  area=0;est=+shown.toFixed(2);
+  if(parts.length===1)parts[0].g=est};
 frame=function(){oldFrame();if(M&&src)$('info').textContent=bgl>60?'พื้นหลังสว่างเกินไป ใช้พื้นดำด้านและลดแสงสะท้อน':'ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
 window.hasModel=()=>!!M;
 
@@ -118,7 +131,8 @@ const oldPaint=paint;
 paint=function(){
   if(!M){oldPaint();return}
   const R=rect();if(isOld())x.drawImage(off,0,0,cv.width,cv.height);else x.drawImage(src,R.x,R.y,R.w,R.h,0,0,cv.width,cv.height);
-  if(!drag){x.drawImage(mask,0,0,cv.width,cv.height);x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
+  if(!drag){x.strokeStyle='#22ff88';x.lineWidth=2;
+    parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke()});x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
     parts.forEach(o=>x.fillText(o.g+'ก.',o.x*cv.width,o.y*cv.height-12))}
   else{x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(drag.a.x*cv.width,drag.a.y*cv.height,(drag.b.x-drag.a.x)*cv.width,(drag.b.y-drag.a.y)*cv.height)}};
 const at=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return{x:f((e.clientX-r.left)/r.width),y:f((e.clientY-r.top)/r.height)}};
