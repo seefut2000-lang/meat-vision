@@ -40,15 +40,14 @@ let found=[],gs=[];
 const oldDetect=detect,oldFrame=frame;
 detect=function(){
   if(!M){oldDetect();return}
-  const W=off.width=mask.width=src.videoWidth||src.width,H=off.height=mask.height=src.videoHeight||src.height;
-  ox.drawImage(src,0,0,W,H);
+  const R=rect(),W=off.width=mask.width=R.w,H=off.height=mask.height=R.h;
+  cv.height=Math.round(cv.width*H/W);
+  ox.drawImage(src,R.x,R.y,W,H,0,0,W,H);
+  if(isOld())oldTone(W,H);
   const d=ox.getImageData(0,0,W,H).data,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
-  /* กล้องสด: ตรวจเฉพาะในกรอบเหลือง / รูปที่ใส่: ตรวจทั้งภาพ */
-  const L=stream?W*.2:0,T=stream?H*.15:0;
-  for(let i=0;i<W*H;i++){const a=i%W,b=(i-a)/W;if(a<L||a>=W-L||b<T||b>=H-T)continue;
-    if(Math.round(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])>M.threshold)fg[i]=1}
+  for(let i=0;i<W*H;i++){const a=i%W,b=(i-a)/W;if(Math.round(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])>M.threshold)fg[i]=1}
   found=[];parts=[];
-  const k=cal||M.image_size[0]/W;
+  const k=cal||M.image_size[0]/(stream?R.fw*900/1920:R.fw);
   for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
     while(st.length){const j=st.pop(),a=j%W,b=(j-a)/W;px.push(j);sx+=a;sy+=b;
       for(const[dx,dy]of D){const X=a+dx,Y=b+dy,q=Y*W+X;if(X>=0&&X<W&&Y>=0&&Y<H&&fg[q]===1){fg[q]=2;st.push(q)}}}
@@ -62,6 +61,69 @@ detect=function(){
   area=0;est=+[...gs].sort((a,b)=>a-b)[gs.length>>1].toFixed(2)};
 frame=function(){oldFrame();if(M&&src)$('info').textContent='ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
 window.hasModel=()=>!!M;
+
+/* โปรไฟล์กล้องจาก github.com/WWW-boop/camera-capture-config */
+const PROFILES={"real": {"settings": {"14": 35.0, "15": -6.0, "21": 1, "28": 68.0, "39": 1, "45": 4600.0, "44": 1, "10": 0.0, "11": 32, "12": 64.0, "20": 50.0, "22": 300.0, "13": 0.0, "32": 0.0, "3": 1920.0, "4": 1080.0, "5": 60.000240000960005}}, "1": {"settings": {"14": 45.0, "15": -8.0, "21": null, "28": 68.0, "39": 1.0, "45": 4100.0, "44": 0.0, "10": 0.0, "11": 32.0, "12": 64.0, "20": 50.0, "22": 300.0, "13": 0.0, "32": 0.0, "3": 1920.0, "4": 1080.0, "5": 60.000240000960005}}, "2": {"settings": {"14": 45.0, "15": -8.0, "21": 1, "28": 68.0, "39": 1.0, "45": 4100.0, "44": 1.0}}, "Old": {"settings": {"14": 45.0, "15": -8.0, "21": 0, "28": 68.0, "39": 1.0, "45": 4100, "44": 0, "10": 0, "11": 32, "22": 300}, "old_tone": true}};
+/* กรอบเขียวเดียวกับ camera_test.py: 900x850 บนภาพ 1920x1080 */
+const green=()=>{const W=src.videoWidth,H=src.videoHeight,z=Math.min(W/1920,H/1080),w=900*z/W,h=850*z/H;
+  return{x:1030/1920-w/2,y:528/1080-h/2,w,h}};
+const curves=[[0,0,18,0,24,4,30,20,40,68,55,106,70,128,100,200,125,237,255,255],
+ [0,0,30,2,46,3,50,6,55,12,60,32,70,65,90,104,110,148,140,202,160,232,255,255],
+ [0,0,50,0,55,10,60,42,75,87,100,134,125,174,140,193,255,255]]; /* R, G, B */
+const LUT=curves.map(c=>Uint8Array.from({length:256},(_,v)=>{let i=0;while(v>c[i+2])i+=2;
+  return Math.round(c[i+1]+(c[i+3]-c[i+1])*(v-c[i])/(c[i+2]-c[i]))}));
+let pname='real';try{pname=localStorage.getItem('profile')||'real';
+  if(!localStorage.getItem('camv2')){localStorage.removeItem('crop');cal=0;keepM();localStorage.setItem('camv2','1')}}catch(e){}
+if(!PROFILES[pname])pname='real';
+const isOld=()=>!!(stream&&PROFILES[pname].old_tone);
+function oldTone(W,H){const im=ox.getImageData(0,0,W,H),d=im.data;
+  for(let i=0;i<d.length;i+=4){const r=LUT[0][d[i]],g=LUT[1][d[i+1]],b=LUT[2][d[i+2]],y=.22*(.299*r+.587*g+.114*b);
+    d[i]=.78*r+y;d[i+1]=.78*g+y;d[i+2]=.78*b+y}
+  ox.putImageData(im,0,0)}
+const pbox=document.createElement('div');
+pbox.innerHTML='<label>โปรไฟล์กล้อง<select id="pf"></select></label><div id="pfs" aria-live="polite"></div>';
+box.append(pbox);
+$('pf').replaceChildren(...Object.keys(PROFILES).map(n=>new Option(n,n,false,n===pname)));
+async function applyProfile(){
+  if(!stream)return;
+  const t=stream.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{},s=PROFILES[pname].settings;
+  const modes={},vals={},no=[],mode=v=>v?'continuous':'manual';
+  if(s['21']!=null){modes.exposureMode=mode(s['21']);if(!s['21'])vals.exposureTime=2**s['15']*1e4}
+  if(s['39']!=null){modes.focusMode=mode(s['39']);if(!s['39'])vals.focusDistance=s['28']}
+  if(s['44']!=null){modes.whiteBalanceMode=mode(s['44']);if(!s['44'])vals.colorTemperature=s['45']}
+  for(const[id,n]of[['10','brightness'],['11','contrast'],['12','saturation'],['20','sharpness']])if(s[id]!=null)vals[n]=s[id];
+  for(const set of[modes,vals]){
+    const adv=[];for(const[n,v]of Object.entries(set)){const cap=c[n];
+      if(!cap||(Array.isArray(cap)?!cap.includes(v):v<cap.min||v>cap.max))no.push(n);else adv.push({[n]:v})}
+    if(adv.length)try{await t.applyConstraints({advanced:adv})}catch(e){no.push(...adv.map(o=>Object.keys(o)[0]))}}
+  const g=t.getSettings();
+  $('pfs').textContent='ภาพ '+g.width+'×'+g.height+(no.length?' · ตั้งไม่ได้: '+no.join(', '):' · ส่งค่าให้กล้องแล้ว')+' · เบราว์เซอร์ตั้ง Gain/Gamma ไม่ได้'}
+$('pf').onchange=()=>{pname=$('pf').value;try{localStorage.setItem('profile',pname)}catch(e){}gs=[];applyProfile()};
+vd.addEventListener('playing',applyProfile);
+
+/* ครอปมุมกล้อง: ลากคลุมเฉพาะพื้นดำ ค่าเก็บเป็นสัดส่วนของภาพเต็ม */
+let crop=null,drag=null;
+try{crop=JSON.parse(localStorage.getItem('crop'))}catch(e){}
+const rect=()=>{const fw=src.videoWidth||src.width,fh=src.videoHeight||src.height,c=stream?crop||green():{x:0,y:0,w:1,h:1};
+  return{fw,x:Math.round(c.x*fw),y:Math.round(c.y*fh),w:Math.round(c.w*fw),h:Math.round(c.h*fh)}};
+const keepC=()=>{try{localStorage.setItem('crop',JSON.stringify(crop))}catch(e){}gs=[];if(src){frame()}};
+const oldPaint=paint;
+paint=function(){
+  if(!M){oldPaint();return}
+  const R=rect();if(isOld())x.drawImage(off,0,0,cv.width,cv.height);else x.drawImage(src,R.x,R.y,R.w,R.h,0,0,cv.width,cv.height);
+  if(!drag){x.drawImage(mask,0,0,cv.width,cv.height);x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
+    parts.forEach(o=>x.fillText(o.g+'ก.',o.x*cv.width,o.y*cv.height-12))}
+  else{x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(drag.a.x*cv.width,drag.a.y*cv.height,(drag.b.x-drag.a.x)*cv.width,(drag.b.y-drag.a.y)*cv.height)}};
+const at=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return{x:f((e.clientX-r.left)/r.width),y:f((e.clientY-r.top)/r.height)}};
+cv.onpointerdown=e=>{if(!M||!stream)return;cv.setPointerCapture(e.pointerId);drag={a:at(e),b:at(e)}};
+cv.onpointermove=e=>{if(drag){drag.b=at(e);paint()}};
+cv.onpointerup=e=>{if(!drag)return;const{a}=drag,b=at(e);drag=null;
+  const w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y),c=stream?crop||green():{x:0,y:0,w:1,h:1};
+  if(w>.1&&h>.1)crop={x:c.x+Math.min(a.x,b.x)*c.w,y:c.y+Math.min(a.y,b.y)*c.h,w:w*c.w,h:h*c.h};
+  keepC()};
+const cb=document.createElement('button');cb.textContent='กลับไปกรอบมาตรฐาน';cb.onclick=()=>{crop=null;keepC()};
+const tip=document.createElement('div');tip.textContent='ลากนิ้วหรือเมาส์บนภาพ คลุมเฉพาะพื้นดำเพื่อครอป';
+cv.after(tip,cb);
 
 $('tmf').onchange=async e=>{const file=e.target.files[0];if(!file)return;
   try{let text;
@@ -78,6 +140,8 @@ $('tmc').onclick=()=>{const g=+$('tmg').value;
   cal=lo;gs=[];keepM();say();frame()};
 $('tmx').onclick=()=>{M=null;cal=0;gs=[];hist=[];keepM();say();frame()};
 say();
+/* โหลดโมเดลที่มากับเว็บให้อัตโนมัติ (ค่าปรับเทียบเดิมยังอยู่) */
+fetch('model.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{M=m;keepM();say();if(src)frame()}).catch(say);
 })();
 
 /* เทียบค่าที่ AI ทาย กับค่าจากตาชั่ง */
