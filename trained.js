@@ -36,7 +36,8 @@ function predict(f,k){
   const v={area:f.area*k*k,area_1_5:(f.area*k*k)**1.5,perimeter:f.perimeter*k,length:f.length*k,width:f.width*k,solidity:f.solidity};
   return M.features.reduce((s,n,i)=>s+M.coef[i]*(v[n]-M.mean[i])/M.scale[i],M.intercept)}
 
-let found=[],gs=[];
+let found=[],gs=[],bgl=0,sens=40;
+try{sens=+localStorage.getItem('sens')||40}catch(e){}
 const oldDetect=detect,oldFrame=frame;
 detect=function(){
   if(!M){oldDetect();return}
@@ -45,13 +46,19 @@ detect=function(){
   ox.drawImage(src,R.x,R.y,W,H,0,0,W,H);
   if(isOld())oldTone(W,H);
   const d=ox.getImageData(0,0,W,H).data,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
-  for(let i=0;i<W*H;i++){const a=i%W,b=(i-a)/W;if(Math.round(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])>M.threshold)fg[i]=1}
+  /* เทียบกับความสว่างพื้นหลัง (ค่ากลางของภาพ) ไม่ใช่ค่าคงที่ */
+  const gray=new Uint8Array(W*H),hg=new Uint32Array(256);
+  for(let i=0;i<W*H;i++){gray[i]=Math.round(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]);hg[gray[i]]++}
+  let bg=0,sum=hg[0];while(sum<W*H/2)sum+=hg[++bg];
+  bgl=bg;
+  for(let i=0;i<W*H;i++)if(gray[i]-bg>sens)fg[i]=1;
   found=[];parts=[];
   const k=cal||M.image_size[0]/(stream?R.fw*900/1920:R.fw);
   for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
     while(st.length){const j=st.pop(),a=j%W,b=(j-a)/W;px.push(j);sx+=a;sy+=b;
       for(const[dx,dy]of D){const X=a+dx,Y=b+dy,q=Y*W+X;if(X>=0&&X<W&&Y>=0&&Y<H&&fg[q]===1){fg[q]=2;st.push(q)}}}
-    if(px.length<W*H*.0005)continue;
+    if(px.length<W*H*.0005||px.length>W*H*.25)continue;
+    if(px.some(j=>j<W||j>=W*(H-1)||j%W===0||j%W===W-1))continue; /* ติดขอบ = ไม่ใช่ชิ้นเนื้อ */
     const c=trace(i,fg,W,H);if(c.length<3)continue;
     const f=shape(c),g=Math.max(0,predict(f,k));found.push(f);
     parts.push({g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});
@@ -59,7 +66,7 @@ detect=function(){
   mx.putImageData(out,0,0);
   gs.push(parts.reduce((s,o)=>s+o.g,0));gs=stream?gs.slice(-5):gs.slice(-1);
   area=0;est=+[...gs].sort((a,b)=>a-b)[gs.length>>1].toFixed(2)};
-frame=function(){oldFrame();if(M&&src)$('info').textContent='ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
+frame=function(){oldFrame();if(M&&src)$('info').textContent=bgl>60?'พื้นหลังสว่างเกินไป ใช้พื้นดำด้านและลดแสงสะท้อน':'ทายด้วยโมเดล · '+parts.length+' ชิ้น'};
 window.hasModel=()=>!!M;
 
 /* โปรไฟล์กล้องจาก github.com/WWW-boop/camera-capture-config */
@@ -139,6 +146,10 @@ $('tmc').onclick=()=>{const g=+$('tmg').value;
   if(Math.abs(predict(found[0],lo)-g)>.05){$('tms').textContent='ปรับเทียบไม่สำเร็จ ลองใช้ชิ้นอื่น';return}
   cal=lo;gs=[];keepM();say();frame()};
 $('tmx').onclick=()=>{M=null;cal=0;gs=[];hist=[];keepM();say();frame()};
+const sl=document.createElement('label');
+sl.innerHTML='ความไวตรวจจับ (เลื่อนขวาถ้าจับพื้นหลังติดมา)<input type="range" id="sens" min="15" max="150">';
+box.append(sl);$('sens').value=sens;
+$('sens').oninput=()=>{sens=+$('sens').value;try{localStorage.setItem('sens',sens)}catch(e){}gs=[];if(src)frame()};
 say();
 /* โหลดโมเดลที่มากับเว็บให้อัตโนมัติ (ค่าปรับเทียบเดิมยังอยู่) */
 fetch('model.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{M=m;keepM();say();if(src)frame()}).catch(say);
