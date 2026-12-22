@@ -111,7 +111,7 @@ $('save').onclick=()=>{if(!est)return;S.log.push([new Date().toLocaleString('th-
 $('clr').onclick=()=>{if($('clr').textContent==='ล้างประวัติ'){$('clr').textContent='กดอีกครั้งเพื่อยืนยัน';return}S.log=[];$('clr').textContent='ล้างประวัติ';keep();logs()};
 $('csv').onclick=()=>{const t=$('txt');t.hidden=false;t.value='เวลา,ชนิด,น้ำหนัก,ผล\n'+S.log.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{})};
 function mode(run){document.body.classList.toggle('run',run);$('mt').setAttribute('aria-pressed',!run);$('mr').setAttribute('aria-pressed',run);
-if(run&&!kOf(P()))$('k').textContent='ยังไม่ได้สอนค่า';if(run&&!stream)$('cam').click();if(run&&!kOf(P()))alert('ชนิดนี้ยังไม่ได้สอนค่า ให้สอนในหน้า 1 ก่อน')}
+if(run&&!kOf(P())&&!window.hasModel?.())$('k').textContent='ยังไม่ได้สอนค่า';if(run&&!stream)$('cam').click();if(run&&!kOf(P())&&!window.hasModel?.())alert('ชนิดนี้ยังไม่ได้สอนค่า ให้สอนในหน้า 1 ก่อน')}
 $('mt').onclick=()=>mode(false);$('mr').onclick=()=>mode(true);
 fill();logs();
 </script>
@@ -133,5 +133,6 @@ const z=new JSZip();let csv='\ufefffile,time,type,grams,area_cm2,pieces,view_cm\
 rows.forEach((r,i)=>{const f='images/'+String(i+1).padStart(4,'0')+'.jpg';z.file(f,r.img.split(',')[1],{base64:true});csv+=[f,r.time,'"'+r.type.replace(/"/g,'""')+'"',r.grams,r.area_cm2,r.pieces,r.view_cm].join(',')+'\n'});
 z.file('data.csv',csv);const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob'}));a.download='meat-dataset.zip';a.click()};
 </script>
+<script src="trained.js"></script>
 </body>
 </html>
