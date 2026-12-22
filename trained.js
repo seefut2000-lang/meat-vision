@@ -38,6 +38,7 @@ function predict(f,k){
 
 let way='auto',pts=[],done=false,lock=null,off5=0;
 const reset=()=>{lock=null;off5=0;gs=[];shown=null};
+let diff=0;
 let found=[],gs=[],bgl=0,sens=40,ema=null,shown=null,lastN=0;
 /* ลดจุดของเส้นขอบให้เป็นโพลิกอน (Ramer-Douglas-Peucker) สำหรับแสดงผล */
 function simplify(p,e){if(p.length<3)return p;const a=p[0],b=p[p.length-1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);let m=0,k=0;
@@ -72,23 +73,26 @@ detect=function(){
     if(px.some(j=>j<W||j>=W*(H-1)||j%W===0||j%W===W-1))continue; /* ติดขอบ = ไม่ใช่ชิ้นเนื้อ */
     const c=trace(i,fg,W,H);if(c.length<3)continue;
     const f=shape(c),g=Math.max(0,predict(f,k));found.push(f);
-    parts.push({poly:simplify(c,1.5).map(q=>[q[0]/W,q[1]/H]),g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});}
+    parts.push({poly:simplify(c,3).map(q=>[q[0]/W,q[1]/H]),g:+g.toFixed(2),x:sx/px.length/W,y:sy/px.length/H});}
   mx.putImageData(out,0,0);
+  /* ตัดจุดรบกวน: ชิ้นที่เล็กกว่า 15% ของชิ้นใหญ่สุด */
+  const big=Math.max(0,...found.map(f=>f.area)),ok=found.map(f=>f.area>=big*.15);
+  parts=parts.filter((_,i)=>ok[i]);found=found.filter((_,i)=>ok[i]);
   const total=parts.reduce((s,o)=>s+o.g,0);
   /* วัตถุเปลี่ยน: เริ่มนับใหม่ / เปลี่ยนน้อย: ใช้ค่ากลาง 15 ครั้งล่าสุด */
-  if(!stream||parts.length!==lastN||(shown!==null&&Math.abs(total-shown)>.25)){gs=[];shown=null}
-  lastN=parts.length;gs.push(total);gs=gs.slice(-15);
-  const med=[...gs].sort((a,b)=>a-b)[gs.length>>1];
+  diff=stream&&!lock&&gs.length&&(parts.length!==lastN||Math.abs(total-shown)>.3)?diff+1:0;
+  if(!stream||!parts.length&&!lock||diff>=4){gs=[];shown=null;diff=0}
+  if(!diff&&(parts.length||lock)){lastN=parts.length;gs.push(total)}gs=gs.slice(-15);
+  const med=gs.length?[...gs].sort((a,b)=>a-b)[gs.length>>1]:0;
   if(stream&&lock){ /* ล็อกแล้ว: ปลดเมื่อวัตถุเปลี่ยนต่อเนื่อง 5 ครั้ง */
-    off5=parts.length!==lock.parts.length||Math.abs(total-lock.est)>.2?off5+1:0;
-    if(off5<5){parts=lock.parts;found=lock.found;lastN=parts.length;area=0;est=lock.est;shown=est;return}
+    off5=parts.length!==lock.parts.length&&!parts.length||Math.abs(total-lock.est)>.2?off5+1:0;
+    if(off5<5){parts=lock.parts;found=lock.found;area=0;est=lock.est;shown=est;return}
     reset();gs=[total];est=0;return}
   if(shown===null||gs.length<8||Math.abs(med-shown)>.03)shown=med;
   area=0;est=+shown.toFixed(2);
   if(parts.length===1)parts[0].g=est;
   /* ค่าแกว่งไม่เกิน 0.08 กรัมใน 10 ครั้ง หรือครบ 15 ครั้ง = ล็อก */
-  const last=gs.slice(-10);
-  if(stream&&parts.length&&(gs.length>=15||(gs.length>=10&&Math.max(...last)-Math.min(...last)<=.08)))lock={parts,found,est}};
+  if(stream&&parts.length&&gs.length>=10){lock={parts,found,est};lastN=parts.length}};
 
 /* วาดโพลิกอนเอง: จุดเก็บเป็นสัดส่วนของภาพที่ครอปแล้ว */
 function manual(){
@@ -162,8 +166,9 @@ paint=function(){
   const R=rect();if(isOld())x.drawImage(off,0,0,cv.width,cv.height);else x.drawImage(src,R.x,R.y,R.w,R.h,0,0,cv.width,cv.height);
   if(way==='poly'&&!done&&pts.length){x.strokeStyle=x.fillStyle='#fde047';x.lineWidth=2;x.beginPath();
     pts.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.stroke();pts.forEach(q=>x.fillRect(q[0]*cv.width-3,q[1]*cv.height-3,6,6))}
-  if(!drag){x.strokeStyle='#22ff88';x.lineWidth=2;
-    parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke()});x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
+  if(!drag){x.strokeStyle='#22ff88';x.lineWidth=3;
+    parts.forEach(o=>{x.beginPath();o.poly.forEach(q=>x.lineTo(q[0]*cv.width,q[1]*cv.height));x.closePath();x.stroke();
+      x.fillStyle='#fde047';o.poly.forEach(q=>x.fillRect(q[0]*cv.width-3,q[1]*cv.height-3,6,6))});x.fillStyle='#fff';x.font='bold 18px system-ui';x.textAlign='center';x.fillStyle='#fff';
     parts.forEach(o=>x.fillText(o.g+'ก.',o.x*cv.width,o.y*cv.height-12))}
   else{x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(drag.a.x*cv.width,drag.a.y*cv.height,(drag.b.x-drag.a.x)*cv.width,(drag.b.y-drag.a.y)*cv.height)}};
 const at=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return{x:f((e.clientX-r.left)/r.width),y:f((e.clientY-r.top)/r.height)}};
@@ -208,6 +213,22 @@ $('again').onclick=()=>{pts=[];done=false;reset();if(src)frame()};
 $('f').addEventListener('change',()=>{pts=[];done=false;reset()});
 $('cam').addEventListener('click',()=>{reset()});
 sync();say();
+box.querySelector('b').textContent='โมเดลที่เทรนแล้ว (v5)';
+
+/* ถ่ายรูป: ดาวน์โหลดทันที และเก็บลงชุดข้อมูลเดียวกับปุ่ม “ดาวน์โหลด ZIP” */
+const shot=document.createElement('button');shot.textContent='📷 ถ่ายรูปบันทึก';
+$('cam').before(shot);
+shot.onclick=async()=>{
+  if(!src){$('tms').textContent='เปิดกล้องหรือใส่รูปก่อน';return}
+  const R=rect(),c=document.createElement('canvas');c.width=R.w;c.height=R.h;
+  c.getContext('2d').drawImage(src,R.x,R.y,R.w,R.h,0,0,R.w,R.h);
+  const g=+$('cr').value||0,img=c.toDataURL('image/jpeg',.95),now=new Date();
+  const a=document.createElement('a');a.href=img;
+  a.download='meat_'+now.toISOString().replace(/[:.]/g,'-')+'_'+(g?g+'g':'AI'+est+'g')+'.jpg';
+  document.body.append(a);a.click();a.remove();
+  try{await tx('readwrite',o=>o.add({time:now.toISOString(),type:P().name,grams:g||'',area_cm2:'',pieces:parts.length,view_cm:'',img}));
+    $('tms').textContent='บันทึกรูปแล้ว · ในชุดข้อมูลมี '+await total()+' รูป'+(g?'':' (ยังไม่ได้ใส่น้ำหนักจริง)')}
+  catch(e){$('tms').textContent='ดาวน์โหลดรูปแล้ว แต่เก็บลงชุดข้อมูลไม่ได้'}};
 /* โหลดโมเดลที่มากับเว็บให้อัตโนมัติ (ค่าปรับเทียบเดิมยังอยู่) */
 fetch('model.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{M=m;keepM();say();if(src)frame()}).catch(say);
 })();
