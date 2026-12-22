@@ -1,664 +1,138 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Special Surprise For You ❤️</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Charmonman:wght@400;700&family=Itim&family=Mali:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    
-    <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-            user-select: none;
-        }
-
-        html, body {
-            min-height: 100vh;
-            min-height: 100dvh;
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
-            background: #110307;
-        }
-
-        body {
-            font-family: 'Mali', cursive, sans-serif;
-            background: radial-gradient(circle at center, #2b0918 0%, #17030c 60%, #080105 100%);
-            color: #fff;
-        }
-
-        .font-cursive {
-            font-family: 'Itim', 'Charmonman', cursive;
-        }
-
-        /* Fullscreen FX Canvas */
-        #fxCanvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            pointer-events: none;
-            z-index: 2;
-            touch-action: none;
-        }
-
-        /* Background Sparkle Canvas */
-        #bgCanvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            pointer-events: none;
-            z-index: 1;
-            touch-action: none;
-        }
-
-        /* Glassmorphism styling */
-        .glass-card {
-            background: rgba(255, 240, 245, 0.92);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1.5px solid rgba(255, 182, 193, 0.6);
-            box-shadow: 0 20px 50px rgba(255, 105, 180, 0.35), 0 0 20px rgba(255, 255, 255, 0.5) inset;
-        }
-
-        /* Page Transition Animations */
-        .page-screen {
-            display: none;
-            opacity: 0;
-            transform: scale(0.9) translateY(20px);
-            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-            position: relative;
-            z-index: 10;
-        }
-
-        .page-screen.active {
-            display: flex;
-            opacity: 1;
-            transform: scale(1) translateY(0);
-        }
-
-        /* Floating pulse animation */
-        @keyframes float {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-12px) rotate(2deg); }
-        }
-
-        .animate-float {
-            animation: float 3.5s ease-in-out infinite;
-        }
-
-        @keyframes pulse-glow {
-            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(255, 105, 180, 0.6)); }
-            50% { transform: scale(1.1); filter: drop-shadow(0 0 18px rgba(255, 20, 147, 0.9)); }
-        }
-
-        .animate-pulse-glow {
-            animation: pulse-glow 1.8s infinite;
-        }
-
-        /* 3D Envelope Animation */
-        .envelope-wrapper {
-            position: relative;
-            width: 220px;
-            height: 150px;
-            background: #ff758f;
-            border-bottom-left-radius: 12px;
-            border-bottom-right-radius: 12px;
-            box-shadow: 0 15px 30px rgba(255, 117, 143, 0.4);
-            cursor: pointer;
-            margin: 0 auto;
-            perspective: 1000px;
-        }
-
-        .envelope-flap {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 0;
-            height: 0;
-            border-left: 110px solid transparent;
-            border-right: 110px solid transparent;
-            border-top: 85px solid #ff4d6d;
-            transform-origin: top;
-            transition: transform 0.6s ease-in-out;
-            z-index: 3;
-        }
-
-        .envelope-wrapper.open .envelope-flap {
-            transform: rotateX(180deg);
-            z-index: 1;
-        }
-
-        .envelope-letter {
-            position: absolute;
-            bottom: 10px;
-            left: 15px;
-            width: 190px;
-            height: 120px;
-            background: #ffffff;
-            border-radius: 8px;
-            transition: all 0.6s ease-in-out;
-            z-index: 2;
-            padding: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .envelope-wrapper.open .envelope-letter {
-            transform: translateY(-50px) scale(1.05);
-            z-index: 4;
-        }
-
-        /* Glowing button effect */
-        .btn-glow {
-            position: relative;
-            overflow: hidden;
-        }
-        .btn-glow::after {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.4), transparent);
-            transform: rotate(45deg);
-            animation: shine 3s infinite;
-        }
-        @keyframes shine {
-            0% { left: -100%; }
-            100% { left: 100%; }
-        }
-
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 4px;
-        }
-        ::-webkit-scrollbar-track {
-            background: rgba(255, 194, 209, 0.3);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #ff85a1;
-            border-radius: 10px;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สถานีชั่งเนื้อ AI Vision</title>
+<meta name="claude:search" content="สถานีประมาณน้ำหนักเนื้อบนถาดจากกล้องแบบวัดสด แยกชนิดเนื้อ สอนค่าจากตาชั่งหลายครั้ง ตั้งเกณฑ์ผ่านไม่ผ่าน บันทึกประวัติและคัดลอกเป็น CSV">
+<style>
+:root{--bg:#eef2f0;--card:#fff;--fg:#15201b;--ac:#0b6b45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1412;--card:#1a221f;--fg:#eef3f1;--ac:#178255;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1412;--card:#1a221f;--fg:#eef3f1;--ac:#178255;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.c{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.l{flex:3 1 440px;min-width:0}.r{flex:2 1 280px;min-width:0}
+canvas{width:100%;border-radius:10px;background:#111;touch-action:none}
+button,.file{display:inline-block;min-height:44px;box-sizing:border-box;padding:10px 14px;border:0;border-radius:9px;background:var(--ac);color:#fff;font:600 15px system-ui;margin:6px 4px 0 0;cursor:pointer}
+input,select{width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:3px 0 8px}
+#w{font-size:56px;font-weight:700}
+#st{font-size:18px;font-weight:700;border-radius:8px;padding:8px;text-align:center}
+.ok{background:#1d8a5e;color:#fff}.no{background:#b3261e;color:#fff}
+table{width:100%;font-size:14px;border-collapse:collapse}td{padding:4px;border-bottom:1px solid #8884}
+textarea{width:100%;box-sizing:border-box;height:90px}
+:root,:root[data-theme="light"],:root[data-theme="dark"]{--bg:#060b14;--card:#0e1a2b;--fg:#e6f6ff;--ac:#0b6f8f;color-scheme:dark}
+body{min-height:100vh;background:linear-gradient(#22d3ee0d 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#22d3ee0d 1px,transparent 1px) 0 0/32px 32px,radial-gradient(circle at 20% 0,#12335a,#060b14 60%) #060b14}
+header{max-width:1100px;margin:auto;padding:18px 14px 0;font:700 22px system-ui;letter-spacing:1px;text-shadow:0 0 14px #22d3ee}
+header small{display:block;font-size:13px;font-weight:400;color:#7dd3fc;text-shadow:none;letter-spacing:0}
+.c{background:linear-gradient(160deg,#14263f,#0b1524);border:1px solid #22d3ee40;box-shadow:0 12px 28px #0009,inset 0 1px 0 #ffffff1a}
+canvas{border:1px solid #22d3ee88;box-shadow:0 0 24px #22d3ee33}
+button,.file{background:linear-gradient(180deg,#0e7490,#155e75);border:1px solid #67e8f966;box-shadow:0 4px 0 #083344,0 6px 14px #0008}
+button:active,.file:active{transform:translateY(3px);box-shadow:0 1px 0 #083344}
+input,select,textarea{background:#07111f;color:#e6f6ff;border:1px solid #22d3ee55;border-radius:8px}
+input[type=range]{accent-color:#22d3ee;border:0}
+#w{font-family:ui-monospace,monospace;color:#67e8f9;text-shadow:0 0 18px #22d3eeaa}
+:focus-visible{outline:2px solid #fde047}
+body.run .teach{display:none!important}nav button[aria-pressed="false"]{filter:grayscale(1)}body.run #w{font-size:80px}
+</style>
 </head>
-<body class="flex items-center justify-center min-h-[100dvh] p-4 text-gray-800">
-
-    <canvas id="bgCanvas"></canvas>
-    <canvas id="fxCanvas"></canvas>
-
-    <!-- MUSIC CONTROLLER BUTTON -->
-    <div class="fixed top-4 right-4 z-50">
-        <button id="musicToggle" onclick="toggleAudio()" class="w-11 h-11 bg-white/80 backdrop-blur-md rounded-full shadow-lg border border-pink-300 flex items-center justify-center text-rose-500 hover:scale-110 active:scale-95 transition-all cursor-pointer">
-            <i id="musicIcon" class="fa-solid fa-music text-base"></i>
-        </button>
-    </div>
-
-    <!-- MAIN CONTAINER -->
-    <main class="w-full max-w-md md:max-w-xl mx-auto my-auto relative z-10">
-
-        <!-- ================= PAGE 1: INTRO LANDING ================= -->
-        <section id="page-1" class="page-screen active flex-col items-center justify-center text-center p-6 sm:p-8 rounded-3xl glass-card">
-            
-            <!-- 3D Interactive Envelope Container -->
-            <div class="my-6">
-                <div id="envelope" class="envelope-wrapper animate-float" onclick="openEnvelopeAnimation()">
-                    <div class="envelope-flap"></div>
-                    <div class="envelope-letter text-center">
-                        <i class="fa-solid fa-heart text-rose-500 text-3xl mb-1 animate-bounce"></i>
-                        <span class="text-[10px] text-pink-400 mt-1">แตะเพื่อเปิดซองจดหมาย</span>
-                    </div>
-                </div>
-            </div>
-
-            <h1 class="text-2xl sm:text-4xl font-bold text-rose-600 mb-2 font-cursive">
-                ฮัลโลลล เธอ 💕
-            </h1>
-            <p class="text-gray-600 mb-6 leading-relaxed text-xs sm:text-base">
-                มีข้อความความในใจอยากบอก... พร้อมเปิดอ่านหรือยังครับ? ✨
-            </p>
-
-            <button onclick="openEnvelopeAnimation()" class="btn-glow group relative px-8 py-3.5 bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 text-white font-semibold rounded-full shadow-lg hover:shadow-rose-400/50 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center gap-3 text-sm sm:text-base mx-auto">
-                <span>เปิดอ่านความในใจ</span>
-                <i class="fa-solid fa-envelope-open text-base group-hover:translate-x-1 transition-transform"></i>
-            </button>
-        </section>
-
-
-        <!-- ================= PAGE 2: LOVE LETTER ================= -->
-        <section id="page-2" class="page-screen flex-col rounded-3xl glass-card p-5 sm:p-8">
-            
-            <!-- Header section -->
-            <div class="text-center mb-4 pb-3 border-b border-rose-200">
-                <h2 class="text-2xl sm:text-3xl font-bold text-rose-600 font-cursive mb-1">หวัดดีเจ๊เฟีย 💕</h2>
-                <p class="text-xs text-gray-500">พักก่อนนะคนเก่ง เค้าคอยเป็นกำลังใจให้เสมอ 🥰</p>
-            </div>
-
-            <!-- LOVE LETTER CONTENT -->
-            <div class="bg-white/90 p-5 rounded-2xl border border-rose-200 shadow-inner relative min-h-[220px]">
-                <div class="absolute -top-3 right-4 bg-gradient-to-r from-pink-400 to-rose-400 text-white text-[10px] sm:text-xs px-3 py-1 rounded-full font-bold shadow-md flex items-center gap-1">
-                    <i class="fa-solid fa-sparkles"></i> From My Heart
-                </div>
-                <div id="typewriterText" class="text-gray-700 leading-relaxed font-light text-xs sm:text-base whitespace-pre-line"></div>
-            </div>
-
-            <!-- Bottom Navigation -->
-            <div class="mt-6 pt-4 border-t border-rose-200 flex justify-between items-center">
-                <button onclick="goToPage(1)" class="text-xs text-gray-500 hover:text-rose-600 flex items-center gap-1 transition p-2 cursor-pointer">
-                    <i class="fa-solid fa-arrow-left"></i> ย้อนกลับ
-                </button>
-                <button onclick="goToPage(3)" class="btn-glow px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-medium rounded-full text-xs sm:text-sm shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-2 cursor-pointer">
-                    <span>ไปหน้าต่อไป</span>
-                    <i class="fa-solid fa-heart"></i>
-                </button>
-            </div>
-        </section>
-
-
-        <!-- ================= PAGE 3: CLICK FOR LOVE ================= -->
-        <section id="page-3" class="page-screen flex-col items-center justify-center text-center p-6 sm:p-8 rounded-3xl glass-card relative min-h-[360px]">
-            <div class="mb-8 relative">
-                <div class="w-28 h-28 sm:w-32 sm:h-32 bg-gradient-to-tr from-pink-400 via-rose-400 to-red-400 rounded-full flex items-center justify-center shadow-xl mx-auto border-4 border-white animate-pulse-glow">
-                    <span class="text-6xl sm:text-7xl animate-bounce">💖</span>
-                </div>
-            </div>
-
-            <div class="w-full my-4">
-                <button id="yesBtn" onclick="openSweetModal()" class="btn-glow group w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 text-white font-bold rounded-full shadow-xl text-base sm:text-lg transform hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center gap-3 mx-auto">
-                    <span>กดรับความรักตรงนี้เลย!</span>
-                    <i class="fa-solid fa-heart text-xl group-hover:scale-125 transition-transform"></i>
-                </button>
-            </div>
-
-            <button onclick="goToPage(2)" class="mt-6 text-xs text-gray-400 hover:text-rose-500 transition p-2 cursor-pointer">
-                <i class="fa-solid fa-arrow-left"></i> กลับไปอ่านจดหมาย
-            </button>
-        </section>
-
-    </main>
-
-
-    <!-- ================= SWEET POPUP MODAL ================= -->
-    <div id="sweetModal" class="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="bg-white/95 rounded-3xl p-6 sm:p-8 max-w-xs sm:max-w-sm w-full text-center shadow-2xl border-2 border-pink-300 transform scale-90 transition-transform duration-300 relative" id="modalCard">
-            <div class="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl animate-bounce shadow-inner border border-rose-200">
-                🥰
-            </div>
-            <h3 class="text-2xl font-bold text-rose-600 mb-2 font-cursive">เย้! เค้าก็รักเธอเหมือนกันครับ</h3>
-            <p class="text-gray-600 text-xs sm:text-sm mb-6 leading-relaxed">
-                ขอบคุณที่เข้ามาเป็นความสุขในทุกๆ วันของเค้านะครับ สัญญาว่าจะดูแลและรักเจ๊ให้ดีที่สุดเลย! ❤️✨
-            </p>
-            <button onclick="closeModal()" class="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-semibold rounded-full shadow-lg hover:scale-105 active:scale-95 transition text-sm sm:text-base cursor-pointer">
-                กอดกันน้าาา 🤗
-            </button>
-        </div>
-    </div>
-
-
-    <!-- ================= JAVASCRIPT LOGIC ================= -->
-    <script>
-        // --- 1. CONFIGURATION ---
-        const loveMessage = `ข้อความถึงเจ๊ของผม ❤️
-
-ขอบคุณน้าาาที่อยู่ด้วยกันมา ขอบคุณที่คอยยิ้ม คอยหัวเราะ แล้วก็ทนความกวนของเค้าได้ตลอดเลย 5555 มีเจ๊อยู่ข้างๆ แล้วทุกวันมันดีขึ้นเยอะเลยว่ะ
-
-เค้าอาจจะพูดหวานๆ ไม่ค่อยเก่ง แต่ตั้งใจทำเว็บนี้มาบอกเลยนะว่า "เค้ารักเจ๊มากๆ นะครับ" 
-
-อยู่เป็นความสุข (และคอยบ่นเค้า) แบบนี้ไปนานๆ เลยนะอ้วน ✨🥰`;
-
-        // --- 2. WEB AUDIO API SYNTHESIZER FOR SOUND FX & MUSIC ---
-        let audioCtx = null;
-        let isAudioPlaying = false;
-        let musicInterval = null;
-
-        function initAudio() {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-        }
-
-        // Cute sound effect generators
-        function playPopSound() {
-            try {
-                initAudio();
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.1);
-            } catch(e) {}
-        }
-
-        function playEnvelopeSound() {
-            try {
-                initAudio();
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.3);
-                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.3);
-            } catch(e) {}
-        }
-
-        // Background romantic music box melody
-        const melody = [523.25, 587.33, 659.25, 783.99, 659.25, 783.99, 880, 1046.50];
-        let noteIdx = 0;
-
-        function playMusicNote() {
-            if (!isAudioPlaying) return;
-            try {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(melody[noteIdx % melody.length], audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.6);
-                noteIdx++;
-            } catch(e) {}
-        }
-
-        function toggleAudio() {
-            initAudio();
-            isAudioPlaying = !isAudioPlaying;
-            const musicIcon = document.getElementById('musicIcon');
-            const musicToggle = document.getElementById('musicToggle');
-
-            if (isAudioPlaying) {
-                musicIcon.className = 'fa-solid fa-compact-disc fa-spin text-rose-500';
-                musicToggle.classList.add('ring-2', 'ring-rose-400');
-                musicInterval = setInterval(playMusicNote, 400);
-            } else {
-                musicIcon.className = 'fa-solid fa-music text-rose-500';
-                musicToggle.classList.remove('ring-2', 'ring-rose-400');
-                clearInterval(musicInterval);
-            }
-        }
-
-        // --- 3. PAGE NAVIGATION SYSTEM ---
-        function goToPage(pageNumber) {
-            playPopSound();
-            document.querySelectorAll('.page-screen').forEach(page => {
-                page.classList.remove('active');
-            });
-
-            const targetPage = document.getElementById(`page-${pageNumber}`);
-            if (targetPage) {
-                targetPage.classList.add('active');
-            }
-
-            if (pageNumber === 2 && !window.typewriterDone) {
-                startTypewriter();
-            }
-        }
-
-        function openEnvelopeAnimation() {
-            playEnvelopeSound();
-            if (!isAudioPlaying) {
-                toggleAudio(); // Start romantic ambient music automatically
-            }
-            const env = document.getElementById('envelope');
-            env.classList.add('open');
-            setTimeout(() => {
-                goToPage(2);
-            }, 800);
-        }
-
-        // --- 4. TYPEWRITER EFFECT ---
-        let typewriterIndex = 0;
-        window.typewriterDone = false;
-
-        function startTypewriter() {
-            const container = document.getElementById('typewriterText');
-            if (typewriterIndex < loveMessage.length) {
-                container.textContent += loveMessage.charAt(typewriterIndex);
-                typewriterIndex++;
-                if (typewriterIndex % 3 === 0) playPopSound();
-                setTimeout(startTypewriter, 35);
-            } else {
-                window.typewriterDone = true;
-            }
-        }
-
-        // --- 5. MODAL & MEGA FIREWORKS BURST ---
-        function openSweetModal() {
-            playPopSound();
-            const modal = document.getElementById('sweetModal');
-            const card = document.getElementById('modalCard');
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            card.classList.remove('scale-90');
-            card.classList.add('scale-100');
-
-            // Firework explosions
-            launchFireworks();
-        }
-
-        function closeModal() {
-            playPopSound();
-            const modal = document.getElementById('sweetModal');
-            const card = document.getElementById('modalCard');
-            modal.classList.add('opacity-0', 'pointer-events-none');
-            card.classList.remove('scale-100');
-            card.classList.add('scale-90');
-        }
-
-        // --- 6. CANVAS FX ENGINE (Background Hearts + Touch Sparkles + Fireworks) ---
-        const bgCanvas = document.getElementById('bgCanvas');
-        const bgCtx = bgCanvas.getContext('2d');
-        const fxCanvas = document.getElementById('fxCanvas');
-        const fxCtx = fxCanvas.getContext('2d');
-
-        function resizeCanvases() {
-            bgCanvas.width = fxCanvas.width = window.innerWidth;
-            bgCanvas.height = fxCanvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeCanvases);
-        resizeCanvases();
-
-        // Floating Background Hearts Particle System
-        const bgHearts = [];
-        const heartColors = ['#ff4d6d', '#ff758f', '#ff85a1', '#fbb1bd', '#ff9ebb'];
-
-        class BgHeart {
-            constructor() {
-                this.reset();
-            }
-            reset() {
-                this.x = Math.random() * bgCanvas.width;
-                this.y = bgCanvas.height + 20;
-                this.size = Math.random() * 12 + 6;
-                this.speedY = Math.random() * 1.5 + 0.6;
-                this.speedX = Math.sin(Math.random() * Math.PI) * 0.8;
-                this.color = heartColors[Math.floor(Math.random() * heartColors.length)];
-                this.opacity = Math.random() * 0.6 + 0.3;
-                this.rotation = Math.random() * 360;
-                this.rotSpeed = (Math.random() - 0.5) * 1.5;
-            }
-            update() {
-                this.y -= this.speedY;
-                this.x += this.speedX;
-                this.rotation += this.rotSpeed;
-                if (this.y < -30) this.reset();
-            }
-            draw() {
-                bgCtx.save();
-                bgCtx.translate(this.x, this.y);
-                bgCtx.rotate((this.rotation * Math.PI) / 180);
-                bgCtx.globalAlpha = this.opacity;
-                bgCtx.fillStyle = this.color;
-                bgCtx.beginPath();
-                const top = this.size * 0.3;
-                bgCtx.moveTo(0, top);
-                bgCtx.bezierCurveTo(0, 0, -this.size / 2, 0, -this.size / 2, top);
-                bgCtx.bezierCurveTo(-this.size / 2, (this.size + top) / 2, 0, this.size, 0, this.size);
-                bgCtx.bezierCurveTo(0, this.size, this.size / 2, (this.size + top) / 2, this.size / 2, top);
-                bgCtx.bezierCurveTo(this.size / 2, 0, 0, 0, 0, top);
-                bgCtx.closePath();
-                bgCtx.fill();
-                bgCtx.restore();
-            }
-        }
-
-        for (let i = 0; i < 25; i++) {
-            const h = new BgHeart();
-            h.y = Math.random() * bgCanvas.height;
-            bgHearts.push(h);
-        }
-
-        // Interactive Sparkle/Heart Particles Array
-        const fxParticles = [];
-
-        class FxParticle {
-            constructor(x, y, isHeart = false) {
-                this.x = x;
-                this.y = y;
-                this.isHeart = isHeart;
-                this.size = isHeart ? Math.random() * 14 + 8 : Math.random() * 5 + 2;
-                this.color = heartColors[Math.floor(Math.random() * heartColors.length)];
-                const angle = Math.random() * Math.PI * 2;
-                const speed = isHeart ? Math.random() * 5 + 2 : Math.random() * 3 + 1;
-                this.vx = Math.cos(angle) * speed;
-                this.vy = Math.sin(angle) * speed;
-                this.life = 1.0;
-                this.decay = Math.random() * 0.03 + 0.015;
-            }
-            update() {
-                this.x += this.vx;
-                this.y += this.vy;
-                this.vy += 0.05; // gravity
-                this.life -= this.decay;
-            }
-            draw() {
-                fxCtx.save();
-                fxCtx.globalAlpha = Math.max(0, this.life);
-                fxCtx.fillStyle = this.color;
-                if (this.isHeart) {
-                    fxCtx.translate(this.x, this.y);
-                    fxCtx.beginPath();
-                    const top = this.size * 0.3;
-                    fxCtx.moveTo(0, top);
-                    fxCtx.bezierCurveTo(0, 0, -this.size / 2, 0, -this.size / 2, top);
-                    fxCtx.bezierCurveTo(-this.size / 2, (this.size + top) / 2, 0, this.size, 0, this.size);
-                    fxCtx.bezierCurveTo(0, this.size, this.size / 2, (this.size + top) / 2, this.size / 2, top);
-                    fxCtx.bezierCurveTo(this.size / 2, 0, 0, 0, 0, top);
-                    fxCtx.closePath();
-                    fxCtx.fill();
-                } else {
-                    fxCtx.beginPath();
-                    fxCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-                    fxCtx.fill();
-                }
-                fxCtx.restore();
-            }
-        }
-
-        // Touch/Pointer Event Listener for Interactive Trail & Tap Explosions
-        function handlePointer(e) {
-            let x, y;
-            if (e.touches && e.touches.length > 0) {
-                x = e.touches[0].clientX;
-                y = e.touches[0].clientY;
-            } else {
-                x = e.clientX;
-                y = e.clientY;
-            }
-            if (x !== undefined && y !== undefined) {
-                for (let i = 0; i < 4; i++) {
-                    fxParticles.push(new FxParticle(x, y, Math.random() > 0.5));
-                }
-            }
-        }
-
-        window.addEventListener('pointermove', handlePointer);
-        window.addEventListener('pointerdown', (e) => {
-            initAudio();
-            handlePointer(e);
-            playPopSound();
-        });
-        window.addEventListener('touchstart', (e) => {
-            initAudio();
-            handlePointer(e);
-            playPopSound();
-        }, { passive: true });
-        window.addEventListener('touchmove', (e) => {
-            handlePointer(e);
-        }, { passive: true });
-
-        // Launch Fireworks Explosion
-        function launchFireworks() {
-            const count = 5;
-            for (let c = 0; c < count; c++) {
-                setTimeout(() => {
-                    const rx = Math.random() * fxCanvas.width;
-                    const ry = Math.random() * (fxCanvas.height * 0.6) + 100;
-                    for (let i = 0; i < 35; i++) {
-                        fxParticles.push(new FxParticle(rx, ry, true));
-                    }
-                }, c * 250);
-            }
-        }
-
-        // Animation Loop
-        function animate() {
-            // Update background hearts
-            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-            bgHearts.forEach(h => {
-                h.update();
-                h.draw();
-            });
-
-            // Update interactive FX particles
-            fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-            for (let i = fxParticles.length - 1; i >= 0; i--) {
-                const p = fxParticles[i];
-                p.update();
-                p.draw();
-                if (p.life <= 0) {
-                    fxParticles.splice(i, 1);
-                }
-            }
-
-            requestAnimationFrame(animate);
-        }
-
-        window.onload = function() {
-            animate();
-        };
-    </script>
+<body>
+<header>⚖️ MEAT VISION STATION<small>ระบบประมาณน้ำหนักเนื้อด้วยกล้อง</small></header>
+<nav style="max-width:1100px;margin:auto;padding:8px 14px 0"><button id="mt" aria-pressed="true">1. สอนแอพ</button><button id="mr" aria-pressed="false">2. ทดสอบจริง</button><a href="guess.html" style="display:inline-block;margin-left:6px;color:#67e8f9">3. ทายของทั่วไป →</a><a href="qc.html" style="display:inline-block;margin-left:10px;color:#67e8f9">4. QC อาหารเปียก →</a><a href="model.html" style="display:inline-block;margin-left:10px;color:#67e8f9">5. โมเดลที่เทรนแล้ว →</a></nav>
+<main>
+<div class="l">
+<div class="c"><div id="msg" aria-live="polite" style="font-weight:600;margin-bottom:8px">เปิดกล้องหรือใส่รูปเพื่อเริ่ม</div>
+<canvas id="cv" width="640" height="420" aria-label="ภาพจากกล้อง"></canvas>
+<button id="cam">เปิดกล้อง</button><label class="file">ใส่รูป<input type="file" id="f" accept="image/*" hidden></label><button id="re" class="teach">ล้างค่าที่สอน</button>
+<label class="teach">ความต่างจากสีถาด (ลดถ้าจับไม่ครบ)<input type="range" id="tol" min="15" max="140" value="60"></label></div>
+<div class="c"><b>ประวัติ</b><table id="log"></table><button id="csv">คัดลอก CSV</button><button id="clr">ล้างประวัติ</button><textarea id="txt" hidden aria-label="ข้อมูล CSV"></textarea></div>
+</div>
+<div class="r">
+<div class="c"><div>น้ำหนักโดยประมาณ</div><div id="w">— ก.</div><div id="info"></div><div id="st" aria-live="polite"></div><button id="save" style="width:100%">บันทึกผลถาดนี้</button></div>
+<div class="c"><label>ชนิดเนื้อ<select id="prof"></select></label><input class="teach" id="name" placeholder="ชื่อชนิดใหม่ เช่น สันคอสไลซ์" aria-label="ชื่อชนิดใหม่"><button class="teach" id="add">เพิ่มชนิด</button></div>
+<div class="c teach"><label>ความกว้างจริงของพื้นที่ที่กล้องเห็น (ซม.)<input type="number" id="tw" min="1"></label>
+<label>น้ำหนักจากตาชั่ง หักถาดแล้ว (ก.)<input type="number" id="real" min="0"></label><button id="teach">สอนค่า</button><button id="test">ทดสอบความแม่น</button><div id="k" aria-live="polite"></div></div>
+<div class="c teach"><label>น้ำหนักต่ำสุดที่ผ่าน (ก.)<input type="number" id="min"></label><label>น้ำหนักสูงสุดที่ผ่าน (ก.)<input type="number" id="max"></label></div>
+</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d',{willReadFrequently:true}),vd=document.createElement('video');vd.muted=true;vd.playsInline=true;
+const blank=n=>({name:n,tw:40,tol:60,tray:null,seeds:[],samples:[],min:'',max:''});
+let S={p:[blank('เนื้อชนิดที่ 1')],i:0,log:[]},src=null,stream=null,start=null,area=0,est=0,last=0;
+try{const s=JSON.parse(localStorage.getItem('station2'));if(s&&s.p)S=s}catch(e){}
+const keep=()=>{try{localStorage.setItem('station2',JSON.stringify(S))}catch(e){}};
+const P=()=>S.p[S.i];
+const kOf=p=>{const a=p.samples.reduce((t,s)=>t+s.a,0);return a?p.samples.reduce((t,s)=>t+s.g,0)/a:0};
+function fill(){const p=P();$('prof').replaceChildren(...S.p.map((q,i)=>new Option(q.name,i,false,i===S.i)));['tw','tol','min','max'].forEach(n=>$(n).value=p[n]);
+$('k').textContent=p.samples.length?'สอนแล้ว '+p.samples.length+' ถาด · '+kOf(p).toFixed(2)+' ก./ตร.ซม.':'ยังไม่ได้สอนค่า'}
+function logs(){$('log').replaceChildren(...S.log.slice(-8).reverse().map(r=>{const tr=document.createElement('tr');r.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});return tr}))}
+const off=document.createElement('canvas'),ox=off.getContext('2d',{willReadFrequently:true}),mask=document.createElement('canvas'),mx=mask.getContext('2d');
+let parts=[],hist=[];
+function detect(){
+const p=P(),W=off.width=mask.width=320,H=off.height=mask.height=Math.round(320*cv.height/cv.width);ox.drawImage(src,0,0,W,H);
+const d=ox.getImageData(0,0,W,H).data,ch=[[],[],[]],m=Math.round(W*.05);
+const L=Math.round(W*.2),R=W-L,T=Math.round(H*.15),B=H-T;
+for(let y=T;y<B;y+=3)for(let q=L;q<R;q+=3)if(y<T+m||y>=B-m||q<L+m||q>=R-m)for(let c=0;c<3;c++)ch[c].push(d[(y*W+q)*4+c]);
+const bg=ch.map(a=>a.sort((u,v)=>u-v)[a.length>>1]),min=(bg[0]+bg[1]+bg[2])*.85,t2=p.tol*p.tol,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
+for(let i=0;i<W*H;i++){const X=i%W,Y=(i-X)/W;if(X<L||X>=R||Y<T||Y>=B)continue;const r=d[i*4],g=d[i*4+1],b=d[i*4+2],u=r-bg[0],v=g-bg[1],w=b-bg[2];if(u*u+v*v+w*w>t2&&r+g+b>min)fg[i]=1}
+parts=[];let n=0;
+for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
+while(st.length){const j=st.pop(),q=j%W,y=(j-q)/W;px.push(j);sx+=q;sy+=y;
+for(const o of[q>0?j-1:-1,q<W-1?j+1:-1,j-W,j+W])if(o>=0&&o<W*H&&fg[o]===1){fg[o]=2;st.push(o)}}
+if(px.length<W*H*.0005)continue;n+=px.length;parts.push({n:px.length,x:sx/px.length/W,y:sy/px.length/H});
+for(const j of px){out.data[j*4+1]=230;out.data[j*4+3]=110}}
+mx.putImageData(out,0,0);
+const c2=p.tw>0?Math.pow(W/p.tw,2):0,k=kOf(p);area=c2?n/c2:0;parts.forEach(o=>o.g=k&&c2?Math.round(o.n/c2*k):0);
+hist.push(area);if(!stream||hist.length>5)hist=hist.slice(stream?-5:-1);
+area=[...hist].sort((u,v)=>u-v)[hist.length>>1];est=Math.round(area*k)}
+function paint(){
+x.drawImage(src,0,0,cv.width,cv.height);x.drawImage(mask,0,0,cv.width,cv.height);
+x.strokeStyle='#fde047';x.lineWidth=3;x.strokeRect(cv.width*.2,cv.height*.15,cv.width*.6,cv.height*.7);
+x.font='bold 15px system-ui';x.textAlign='center';x.fillStyle='#fff';
+parts.forEach((o,i)=>x.fillText('#'+(i+1)+(o.g?' '+o.g+'ก.':''),o.x*cv.width,o.y*cv.height+5))}
+function frame(){
+if(!src)return;detect();paint();const p=P();
+$('msg').textContent='พบ '+parts.length+' ชิ้น (ตรวจจับอัตโนมัติ)';
+$('w').textContent=(est?est.toLocaleString():'—')+' ก.';$('info').textContent='พื้นที่เนื้อ '+Math.round(area)+' ตร.ซม. · '+parts.length+' ชิ้น';
+const set=p.min!==''||p.max!=='',ok=(p.min===''||est>=+p.min)&&(p.max===''||est<=+p.max),st=$('st'),s=est&&set?(ok?'ผ่าน':'ไม่ผ่าน'):'';
+if(st.textContent!==s)st.textContent=s;st.className=s?(ok?'ok':'no'):''}
+function loop(t){if(!stream)return;if(vd.videoWidth){if(t-last>200){last=t;frame()}else paint()}requestAnimationFrame(loop)}
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').textContent='เปิดกล้อง'}
+function size(el,w,h){hist=[];src=el;cv.width=640;cv.height=Math.round(640*h/w)}
+$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
+$('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{stop();size(i,i.width,i.height);frame()};i.onerror=()=>$('msg').textContent='เปิดรูปนี้ไม่ได้';i.src=URL.createObjectURL(file);e.target.value=''};
+['tw','tol','min','max'].forEach(n=>$(n).oninput=()=>{P()[n]=n==='tw'||n==='tol'?+$(n).value:$(n).value;keep();frame()});
+$('prof').onchange=()=>{S.i=+$('prof').value;keep();fill();frame()};
+$('add').onclick=()=>{const n=$('name').value.trim();if(!n)return;S.p.push(blank(n));S.i=S.p.length-1;$('name').value='';keep();fill();frame()};
+$('re').onclick=()=>{const p=P();p.samples=[];keep();fill();frame()};
+$('teach').onclick=()=>{const g=+$('real').value;if(!area||!(g>0)){$('k').textContent='ต้องเห็นพื้นที่สีเขียว และกรอกน้ำหนักก่อน';return}P().samples.push({a:area,g});$('real').value='';keep();fill();frame()};
+$('test').onclick=()=>{const g=+$('real').value;$('k').textContent=est&&g>0?'ทาย '+est+' ก. จริง '+g+' ก. คลาดเคลื่อน '+(Math.abs(est-g)/g*100).toFixed(1)+'%':'ต้องมีค่าที่ทาย และกรอกน้ำหนักจริงก่อน'};
+$('save').onclick=()=>{if(!est)return;S.log.push([new Date().toLocaleString('th-TH'),P().name,est+' ก.',$('st').textContent]);keep();logs()};
+$('clr').onclick=()=>{if($('clr').textContent==='ล้างประวัติ'){$('clr').textContent='กดอีกครั้งเพื่อยืนยัน';return}S.log=[];$('clr').textContent='ล้างประวัติ';keep();logs()};
+$('csv').onclick=()=>{const t=$('txt');t.hidden=false;t.value='เวลา,ชนิด,น้ำหนัก,ผล\n'+S.log.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{})};
+function mode(run){document.body.classList.toggle('run',run);$('mt').setAttribute('aria-pressed',!run);$('mr').setAttribute('aria-pressed',run);
+if(run&&!kOf(P())&&!window.hasModel?.())$('k').textContent='ยังไม่ได้สอนค่า';if(run&&!stream)$('cam').click();if(run&&!kOf(P())&&!window.hasModel?.())alert('ชนิดนี้ยังไม่ได้สอนค่า ให้สอนในหน้า 1 ก่อน')}
+$('mt').onclick=()=>mode(false);$('mr').onclick=()=>mode(true);
+fill();logs();
+</script>
+<div class="c teach" style="max-width:1100px;margin:0 auto 14px"><b>เก็บข้อมูลไว้เทรน</b>
+<label>น้ำหนักจริงของของในกรอบ (ก.)<input type="number" id="dg" min="1"></label>
+<button id="dsave">เก็บข้อมูล</button><button id="dzip">ดาวน์โหลด ZIP</button><div id="dmsg" aria-live="polite"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const db=new Promise((ok,no)=>{const r=indexedDB.open('meatdata',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const dsay=t=>$('dmsg').textContent=t,total=()=>tx('readonly',o=>o.count());
+total().then(n=>dsay('เก็บแล้ว '+n+' ตัวอย่าง')).catch(()=>dsay('เบราว์เซอร์นี้เก็บข้อมูลไม่ได้'));
+$('dsave').onclick=async()=>{const g=+$('dg').value;if(!src||!(g>0)){dsay('เปิดกล้อง และกรอกน้ำหนักก่อน');return}
+const c=document.createElement('canvas');c.width=src.videoWidth||src.width;c.height=src.videoHeight||src.height;c.getContext('2d').drawImage(src,0,0);
+const row={time:new Date().toISOString(),type:P().name,grams:g,area_cm2:+area.toFixed(1),pieces:parts.length,view_cm:P().tw,img:c.toDataURL('image/jpeg',.9)};
+try{await tx('readwrite',o=>o.add(row));$('dg').value='';dsay('เก็บแล้ว '+await total()+' ตัวอย่าง')}catch(e){dsay('บันทึกไม่สำเร็จ พื้นที่อาจเต็ม')}};
+$('dzip').onclick=async()=>{const rows=await tx('readonly',o=>o.getAll());if(!rows.length){dsay('ยังไม่มีข้อมูล');return}
+const z=new JSZip();let csv='\ufefffile,time,type,grams,area_cm2,pieces,view_cm\n';
+rows.forEach((r,i)=>{const f='images/'+String(i+1).padStart(4,'0')+'.jpg';z.file(f,r.img.split(',')[1],{base64:true});csv+=[f,r.time,'"'+r.type.replace(/"/g,'""')+'"',r.grams,r.area_cm2,r.pieces,r.view_cm].join(',')+'\n'});
+z.file('data.csv',csv);const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob'}));a.download='meat-dataset.zip';a.click()};
+</script>
+<script src="trained.js"></script>
 </body>
 </html>
