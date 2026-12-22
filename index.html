@@ -33,68 +33,84 @@ input,select,textarea{background:#07111f;color:#e6f6ff;border:1px solid #22d3ee5
 input[type=range]{accent-color:#22d3ee;border:0}
 #w{font-family:ui-monospace,monospace;color:#67e8f9;text-shadow:0 0 18px #22d3eeaa}
 :focus-visible{outline:2px solid #fde047}
+body.run .teach{display:none!important}nav button[aria-pressed="false"]{filter:grayscale(1)}body.run #w{font-size:80px}
 </style>
 </head>
 <body>
 <header>⚖️ MEAT VISION STATION<small>ระบบประมาณน้ำหนักเนื้อด้วยกล้อง</small></header>
+<nav style="max-width:1100px;margin:auto;padding:8px 14px 0"><button id="mt" aria-pressed="true">1. สอนแอพ</button><button id="mr" aria-pressed="false">2. ทดสอบจริง</button><a href="guess.html" style="display:inline-block;margin-left:6px;color:#67e8f9">3. ทายของทั่วไป →</a></nav>
 <main>
 <div class="l">
 <div class="c"><div id="msg" aria-live="polite" style="font-weight:600;margin-bottom:8px">เปิดกล้องหรือใส่รูปเพื่อเริ่ม</div>
 <canvas id="cv" width="640" height="420" aria-label="ภาพจากกล้อง"></canvas>
-<button id="cam">เปิดกล้อง</button><label class="file">ใส่รูป<input type="file" id="f" accept="image/*" hidden></label><button id="re">ตั้งถาด/สีใหม่</button>
-<label>ความไวจับสี<input type="range" id="tol" min="15" max="140" value="60"></label></div>
+<button id="cam">เปิดกล้อง</button><label class="file">ใส่รูป<input type="file" id="f" accept="image/*" hidden></label><button id="re" class="teach">ล้างค่าที่สอน</button>
+<label class="teach">ความต่างจากสีถาด (ลดถ้าจับไม่ครบ)<input type="range" id="tol" min="15" max="140" value="60"></label></div>
 <div class="c"><b>ประวัติ</b><table id="log"></table><button id="csv">คัดลอก CSV</button><button id="clr">ล้างประวัติ</button><textarea id="txt" hidden aria-label="ข้อมูล CSV"></textarea></div>
 </div>
 <div class="r">
 <div class="c"><div>น้ำหนักโดยประมาณ</div><div id="w">— ก.</div><div id="info"></div><div id="st" aria-live="polite"></div><button id="save" style="width:100%">บันทึกผลถาดนี้</button></div>
-<div class="c"><label>ชนิดเนื้อ<select id="prof"></select></label><input id="name" placeholder="ชื่อชนิดใหม่ เช่น สันคอสไลซ์" aria-label="ชื่อชนิดใหม่"><button id="add">เพิ่มชนิด</button></div>
-<div class="c"><label>ความกว้างกรอบถาดจริง (ซม.)<input type="number" id="tw" min="1"></label>
+<div class="c"><label>ชนิดเนื้อ<select id="prof"></select></label><input class="teach" id="name" placeholder="ชื่อชนิดใหม่ เช่น สันคอสไลซ์" aria-label="ชื่อชนิดใหม่"><button class="teach" id="add">เพิ่มชนิด</button></div>
+<div class="c teach"><label>ความกว้างจริงของพื้นที่ที่กล้องเห็น (ซม.)<input type="number" id="tw" min="1"></label>
 <label>น้ำหนักจากตาชั่ง หักถาดแล้ว (ก.)<input type="number" id="real" min="0"></label><button id="teach">สอนค่า</button><button id="test">ทดสอบความแม่น</button><div id="k" aria-live="polite"></div></div>
-<div class="c"><label>น้ำหนักต่ำสุดที่ผ่าน (ก.)<input type="number" id="min"></label><label>น้ำหนักสูงสุดที่ผ่าน (ก.)<input type="number" id="max"></label></div>
+<div class="c teach"><label>น้ำหนักต่ำสุดที่ผ่าน (ก.)<input type="number" id="min"></label><label>น้ำหนักสูงสุดที่ผ่าน (ก.)<input type="number" id="max"></label></div>
 </div>
 </main>
 <script>
 const $=i=>document.getElementById(i),cv=$('cv'),x=cv.getContext('2d',{willReadFrequently:true}),vd=document.createElement('video');vd.muted=true;vd.playsInline=true;
 const blank=n=>({name:n,tw:40,tol:60,tray:null,seeds:[],samples:[],min:'',max:''});
 let S={p:[blank('เนื้อชนิดที่ 1')],i:0,log:[]},src=null,stream=null,start=null,area=0,est=0,last=0;
-try{const s=JSON.parse(localStorage.getItem('station'));if(s&&s.p)S=s}catch(e){}
-const keep=()=>{try{localStorage.setItem('station',JSON.stringify(S))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('station2'));if(s&&s.p)S=s}catch(e){}
+const keep=()=>{try{localStorage.setItem('station2',JSON.stringify(S))}catch(e){}};
 const P=()=>S.p[S.i];
 const kOf=p=>{const a=p.samples.reduce((t,s)=>t+s.a,0);return a?p.samples.reduce((t,s)=>t+s.g,0)/a:0};
 function fill(){const p=P();$('prof').replaceChildren(...S.p.map((q,i)=>new Option(q.name,i,false,i===S.i)));['tw','tol','min','max'].forEach(n=>$(n).value=p[n]);
 $('k').textContent=p.samples.length?'สอนแล้ว '+p.samples.length+' ถาด · '+kOf(p).toFixed(2)+' ก./ตร.ซม.':'ยังไม่ได้สอนค่า'}
 function logs(){$('log').replaceChildren(...S.log.slice(-8).reverse().map(r=>{const tr=document.createElement('tr');r.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});return tr}))}
+const off=document.createElement('canvas'),ox=off.getContext('2d',{willReadFrequently:true}),mask=document.createElement('canvas'),mx=mask.getContext('2d');
+let parts=[],hist=[];
+function detect(){
+const p=P(),W=off.width=mask.width=320,H=off.height=mask.height=Math.round(320*cv.height/cv.width);ox.drawImage(src,0,0,W,H);
+const d=ox.getImageData(0,0,W,H).data,ch=[[],[],[]],m=Math.round(W*.05);
+for(let y=0;y<H;y+=3)for(let q=0;q<W;q+=3)if(y<m||y>=H-m||q<m||q>=W-m)for(let c=0;c<3;c++)ch[c].push(d[(y*W+q)*4+c]);
+const bg=ch.map(a=>a.sort((u,v)=>u-v)[a.length>>1]),min=(bg[0]+bg[1]+bg[2])*.85,t2=p.tol*p.tol,fg=new Uint8Array(W*H),out=mx.createImageData(W,H);
+for(let i=0;i<W*H;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],u=r-bg[0],v=g-bg[1],w=b-bg[2];if(u*u+v*v+w*w>t2&&r+g+b>min)fg[i]=1}
+parts=[];let n=0;
+for(let i=0;i<W*H;i++){if(fg[i]!==1)continue;const st=[i],px=[];fg[i]=2;let sx=0,sy=0;
+while(st.length){const j=st.pop(),q=j%W,y=(j-q)/W;px.push(j);sx+=q;sy+=y;
+for(const o of[q>0?j-1:-1,q<W-1?j+1:-1,j-W,j+W])if(o>=0&&o<W*H&&fg[o]===1){fg[o]=2;st.push(o)}}
+if(px.length<W*H*.0005)continue;n+=px.length;parts.push({n:px.length,x:sx/px.length/W,y:sy/px.length/H});
+for(const j of px){out.data[j*4+1]=230;out.data[j*4+3]=110}}
+mx.putImageData(out,0,0);
+const c2=p.tw>0?Math.pow(W/p.tw,2):0,k=kOf(p);area=c2?n/c2:0;parts.forEach(o=>o.g=k&&c2?Math.round(o.n/c2*k):0);
+hist.push(area);if(!stream||hist.length>5)hist=hist.slice(stream?-5:-1);
+area=[...hist].sort((u,v)=>u-v)[hist.length>>1];est=Math.round(area*k)}
+function paint(){
+x.drawImage(src,0,0,cv.width,cv.height);x.drawImage(mask,0,0,cv.width,cv.height);
+x.font='bold 15px system-ui';x.textAlign='center';x.fillStyle='#fff';
+parts.forEach((o,i)=>x.fillText('#'+(i+1)+(o.g?' '+o.g+'ก.':''),o.x*cv.width,o.y*cv.height+5))}
 function frame(){
-if(!src)return;x.drawImage(src,0,0,cv.width,cv.height);const p=P(),img=x.getImageData(0,0,cv.width,cv.height),d=img.data;let n=0,t=null;
-if(p.tray){const[a,b,c,e]=p.tray;t={x:Math.round(a*cv.width),y:Math.round(b*cv.height),w:Math.round(c*cv.width),h:Math.round(e*cv.height)};
-if(p.seeds.length)for(let y=t.y;y<t.y+t.h;y++)for(let q=t.x;q<t.x+t.w;q++){const i=(y*cv.width+q)*4;
-if(p.seeds.some(s=>Math.hypot(d[i]-s[0],d[i+1]-s[1],d[i+2]-s[2])<p.tol)){n++;d[i]*=.4;d[i+1]=d[i+1]*.4+150;d[i+2]*=.4}}
-x.putImageData(img,0,0);x.strokeStyle='#2b8cff';x.lineWidth=4;x.strokeRect(t.x,t.y,t.w,t.h)}
-area=t&&p.tw>0?n/Math.pow(t.w/p.tw,2):0;est=Math.round(area*kOf(p));
-$('msg').textContent=!p.tray?'ลากกรอบจากมุมซ้ายบนถึงขวาล่างของถาด':!p.seeds.length?'แตะบนเนื้อเพื่อจำสี (แตะได้หลายจุด)':'กำลังวัด: สีเขียวคือส่วนที่นับเป็นเนื้อ';
-$('w').textContent=(est?est.toLocaleString():'—')+' ก.';$('info').textContent='พื้นที่เนื้อ '+Math.round(area)+' ตร.ซม.';
+if(!src)return;detect();paint();const p=P();
+$('msg').textContent='พบ '+parts.length+' ชิ้น (ตรวจจับอัตโนมัติ)';
+$('w').textContent=(est?est.toLocaleString():'—')+' ก.';$('info').textContent='พื้นที่เนื้อ '+Math.round(area)+' ตร.ซม. · '+parts.length+' ชิ้น';
 const set=p.min!==''||p.max!=='',ok=(p.min===''||est>=+p.min)&&(p.max===''||est<=+p.max),st=$('st'),s=est&&set?(ok?'ผ่าน':'ไม่ผ่าน'):'';
 if(st.textContent!==s)st.textContent=s;st.className=s?(ok?'ok':'no'):''}
-function loop(t){if(!stream)return;if(t-last>250&&vd.videoWidth){last=t;frame()}requestAnimationFrame(loop)}
+function loop(t){if(!stream)return;if(vd.videoWidth){if(t-last>200){last=t;frame()}else paint()}requestAnimationFrame(loop)}
 function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').textContent='เปิดกล้อง'}
-function size(el,w,h){src=el;cv.width=640;cv.height=Math.round(640*h/w)}
-$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
+function size(el,w,h){hist=[];src=el;cv.width=640;cv.height=Math.round(640*h/w)}
+$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
 $('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{stop();size(i,i.width,i.height);frame()};i.onerror=()=>$('msg').textContent='เปิดรูปนี้ไม่ได้';i.src=URL.createObjectURL(file);e.target.value=''};
-const pos=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.max(0,Math.min(.999,v));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
-cv.onpointerdown=e=>{if(src){start=pos(e);cv.setPointerCapture(e.pointerId)}};
-cv.onpointerup=e=>{if(!start)return;const q=pos(e),p=P();
-if(!p.tray){const w=Math.abs(q[0]-start[0]),h=Math.abs(q[1]-start[1]);if(w>.05&&h>.05)p.tray=[Math.min(q[0],start[0]),Math.min(q[1],start[1]),w,h]}
-else{x.drawImage(src,0,0,cv.width,cv.height);p.seeds.push([...x.getImageData(q[0]*cv.width,q[1]*cv.height,1,1).data].slice(0,3))}
-start=null;keep();frame()};
 ['tw','tol','min','max'].forEach(n=>$(n).oninput=()=>{P()[n]=n==='tw'||n==='tol'?+$(n).value:$(n).value;keep();frame()});
 $('prof').onchange=()=>{S.i=+$('prof').value;keep();fill();frame()};
 $('add').onclick=()=>{const n=$('name').value.trim();if(!n)return;S.p.push(blank(n));S.i=S.p.length-1;$('name').value='';keep();fill();frame()};
-$('re').onclick=()=>{const p=P();p.tray=null;p.seeds=[];p.samples=[];keep();fill();frame()};
+$('re').onclick=()=>{const p=P();p.samples=[];keep();fill();frame()};
 $('teach').onclick=()=>{const g=+$('real').value;if(!area||!(g>0)){$('k').textContent='ต้องเห็นพื้นที่สีเขียว และกรอกน้ำหนักก่อน';return}P().samples.push({a:area,g});$('real').value='';keep();fill();frame()};
 $('test').onclick=()=>{const g=+$('real').value;$('k').textContent=est&&g>0?'ทาย '+est+' ก. จริง '+g+' ก. คลาดเคลื่อน '+(Math.abs(est-g)/g*100).toFixed(1)+'%':'ต้องมีค่าที่ทาย และกรอกน้ำหนักจริงก่อน'};
 $('save').onclick=()=>{if(!est)return;S.log.push([new Date().toLocaleString('th-TH'),P().name,est+' ก.',$('st').textContent]);keep();logs()};
 $('clr').onclick=()=>{if($('clr').textContent==='ล้างประวัติ'){$('clr').textContent='กดอีกครั้งเพื่อยืนยัน';return}S.log=[];$('clr').textContent='ล้างประวัติ';keep();logs()};
 $('csv').onclick=()=>{const t=$('txt');t.hidden=false;t.value='เวลา,ชนิด,น้ำหนัก,ผล\n'+S.log.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{})};
+function mode(run){document.body.classList.toggle('run',run);$('mt').setAttribute('aria-pressed',!run);$('mr').setAttribute('aria-pressed',run);
+if(run&&!kOf(P()))$('k').textContent='ยังไม่ได้สอนค่า';if(run&&!stream)$('cam').click();if(run&&!kOf(P()))alert('ชนิดนี้ยังไม่ได้สอนค่า ให้สอนในหน้า 1 ก่อน')}
+$('mt').onclick=()=>mode(false);$('mr').onclick=()=>mode(true);
 fill();logs();
 </script>
 </body>
