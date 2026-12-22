@@ -33,10 +33,12 @@ $('msg').textContent='กำลังโหลด AI (ครั้งแรก�
 const model=await cocoSsd.load();
 vd.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}}});await vd.play();vd.srcObject.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
 cv.width=vd.videoWidth;cv.height=vd.videoHeight;$('msg').textContent='เอาของมาโชว์หน้ากล้องได้เลย';
-(function draw(){x.drawImage(vd,0,0);const u=cv.width/640;x.lineWidth=3*u;x.font='bold '+Math.round(20*u)+'px system-ui';
+(function draw(){x.drawImage(vd,0,0);const u=cv.width/640;x.lineWidth=3*u;x.strokeStyle='#fde047';x.strokeRect(cv.width*.2,cv.height*.15,cv.width*.6,cv.height*.7);x.font='bold '+Math.round(20*u)+'px system-ui';
 for(const o of found){const[a,b,c,d]=o.bbox,t=label(o.class);x.strokeStyle='#22d3ee';x.strokeRect(a,b,c,d);const y=Math.max(28*u,b);x.fillStyle='#000c';x.fillRect(a,y-28*u,x.measureText(t).width+12*u,28*u);x.fillStyle='#67e8f9';x.fillText(t,a+6*u,y-7*u)}
 requestAnimationFrame(draw)})();
-(async function scan(){const got=(await model.detect(vd)).filter(o=>o.score>.55&&o.class!=='person'),old=found.slice();
+const roi=document.createElement('canvas'),rx=roi.getContext('2d');
+(async function scan(){const L=cv.width*.2,T=cv.height*.15;roi.width=cv.width*.6;roi.height=cv.height*.7;rx.drawImage(vd,L,T,roi.width,roi.height,0,0,roi.width,roi.height);
+const got=(await model.detect(roi)).filter(o=>o.score>.55&&o.class!=='person').map(o=>({class:o.class,bbox:[o.bbox[0]+L,o.bbox[1]+T,o.bbox[2],o.bbox[3]]})),old=found.slice();
 found=got.map(o=>{const i=old.findIndex(p=>p.class===o.class&&iou(p.bbox,o.bbox)>.3);if(i<0)return{class:o.class,bbox:o.bbox,miss:0};const p=old.splice(i,1)[0];return{class:o.class,bbox:o.bbox.map((v,j)=>p.bbox[j]*.6+v*.4),miss:0}});
 for(const p of old)if(++p.miss<4)found.push(p);
 const names=[...new Set(found.map(o=>o.class))];
