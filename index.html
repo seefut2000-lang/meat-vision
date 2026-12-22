@@ -99,7 +99,7 @@ if(st.textContent!==s)st.textContent=s;st.className=s?(ok?'ok':'no'):''}
 function loop(t){if(!stream)return;if(vd.videoWidth){if(t-last>200){last=t;frame()}else paint()}requestAnimationFrame(loop)}
 function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').textContent='เปิดกล้อง'}
 function size(el,w,h){hist=[];src=el;cv.width=640;cv.height=Math.round(640*h/w)}
-$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
+$('cam').onclick=async()=>{if(stream){stop();return}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}}});vd.srcObject=stream;await vd.play();size(vd,vd.videoWidth,vd.videoHeight);$('cam').textContent='หยุดภาพ';requestAnimationFrame(loop)}catch(e){stop();$('msg').textContent='เปิดกล้องที่นี่ไม่ได้ ให้ใช้ “ใส่รูป” แทน'}};
 $('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{stop();size(i,i.width,i.height);frame()};i.onerror=()=>$('msg').textContent='เปิดรูปนี้ไม่ได้';i.src=URL.createObjectURL(file);e.target.value=''};
 ['tw','tol','min','max'].forEach(n=>$(n).oninput=()=>{P()[n]=n==='tw'||n==='tol'?+$(n).value:$(n).value;keep();frame()});
 $('prof').onchange=()=>{S.i=+$('prof').value;keep();fill();frame()};
